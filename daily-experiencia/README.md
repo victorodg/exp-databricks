@@ -199,6 +199,10 @@ A v12 sai da v11 com os dois últimos, nessa ordem:
 .venv\Scripts\python.exe ferramentas\revisao_dash_tableau.py validacao\tableau\tmp.twbx "validacao\tableau\Daily Experiencia BR - Databricks v12.twbx"
 ```
 
+Antes de abrir uma versão gerada por script, `ferramentas/validar_ordem_tableau.py <workbook.twbx>` confere a ordem
+dos elementos contra workbooks que o Tableau já salvou. Elemento fora de ordem faz o Tableau recusar o workbook
+inteiro (erro D2E8DA72), e o esquema dele não vem na instalação.
+
 ## Fontes publicadas no Tableau Cloud
 
 Para quem consome o painel não precisar de acesso ao Databricks, `coleta/publicar_tableau.py` cria 18 fontes

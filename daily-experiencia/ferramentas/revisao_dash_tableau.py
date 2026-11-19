@@ -287,12 +287,13 @@ def planilha_dados_ate(raiz, ds, campo, modelo_janela):
     etree.SubElement(etree.SubElement(pane, "view"), "breakdown", value="auto")
     etree.SubElement(pane, "mark", {"class": "Text"})
     etree.SubElement(etree.SubElement(pane, "encodings"), "text", column=f"[{ds_nome}].{instancia}")
-    rotulo = etree.SubElement(etree.SubElement(pane, "customized-label"), "formatted-text")
-    run = etree.SubElement(rotulo, "run", bold="true", fontcolor="#ffffff", fontsize="8")
-    run.text = f"<[{ds_nome}].{instancia}>"
+    # o esquema do Tableau exige a dica antes do rótulo
     dica = etree.SubElement(etree.SubElement(pane, "customized-tooltip"), "formatted-text")
     run = etree.SubElement(dica, "run")
     run.text = f"Data mais recente de {campo} na fonte {ds.get('caption')} (horário de Brasília)"
+    rotulo = etree.SubElement(etree.SubElement(pane, "customized-label"), "formatted-text")
+    run = etree.SubElement(rotulo, "run", bold="true", fontcolor="#ffffff", fontsize="8")
+    run.text = f"<[{ds_nome}].{instancia}>"
     etree.SubElement(table, "rows")
     etree.SubElement(table, "cols")
     etree.SubElement(ws, "simple-id", uuid=novo_uuid())
