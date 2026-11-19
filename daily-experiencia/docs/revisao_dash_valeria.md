@@ -4,8 +4,8 @@ Documento de origem: **"Revisão dos Dash no Tableau"** (Google Docs, 13 abas), 
 [CDES-2708](https://natura.atlassian.net/browse/CDES-2708). As anotações são de 06/04 e 03/06/2026. Ele foi a base da
 reunião de 12/11/2026 sobre o Métricas da Excelência, e vai ser revisado no fórum semanal da Experiência.
 
-Situação em 12/11/2026, comparada com o workbook **Daily Experiência BR - Databricks**, que ainda não está em
-produção:
+Situação em 19/11/2026, comparada com o workbook **Daily Experiência BR - Databricks v12**, que ainda não está em
+produção (a v12 sai da v11 com `tres_meses_tableau.py` e `revisao_dash_tableau.py`; ver o README):
 - **Feito:** já está na versão Databricks. Entra na produção quando ela substituir a versão atual.
 - **Parcial:** atende uma parte do pedido.
 - **Pendente:** ainda não foi feito.
@@ -16,24 +16,25 @@ produção:
 | Pedido | Situação | Onde / observação |
 |---|---|---|
 | Trocar abas que repetem o mesmo canal por um resultado geral com filtro | **Feito** | `unificar_paineis_tableau.py`: Dynamics CB e CF → Dynamics Consolidado (filtro Tipo Protocolo); 3 painéis de e-mail → "Email Lojas - Detalhes" (parâmetro Setor do e-mail); 5 de WhatsApp → "Whats - Detalhes" (parâmetro Painel). Das 25 abas listadas, ficam 17 |
-| Organizar os temas em pastas: indicadores vivos (daily), produtividade, excelência, overview (backlog + Service Now) | **Decidir** | É o mesmo pedido da reunião de 12/11 (blocos eficiência, produtividade, qualidade, monitoramento e contratuais). O Tableau não tem pasta dentro de um workbook: ou são workbooks separados numa pasta do projeto, ou uma aba de navegação com botões. Depende da planilha de categorização |
+| Organizar os temas em pastas: indicadores vivos (daily), produtividade, excelência, overview (backlog + Service Now) | **Parcial** | v12: as abas ficam em ordem de grupo, com uma cor por grupo, conforme a aba "Separação de Abas" da Lista de Desejos: daily/overview (verde), backlog e Service Now (amarelo), excelência (roxo), operacional (azul), histórico (marrom). O Tableau não tem pasta dentro de um workbook: separar de verdade é ter workbooks separados numa pasta do projeto (produtividade, QA, CES e C-SAT já estão no GovEXP - Métricas da Excelência), ou uma aba de navegação com botões. **Decidir** |
 | Atualizar com os indicadores de 2026 | **Pendente** | Conferir a aba Indicadores 2026 contra a Matriz de Indicadores (Brasil_2026) |
-| Data da última atualização em todas as abas (rodapé) | **Pendente** | O exemplo do documento (atualização "às 21:19" vista às 18:36) é uma diferença de 3 horas: a data provavelmente aparece em UTC, não no horário de Brasília. Corrigir junto |
+| Data da última atualização em todas as abas (rodapé) | **Feito** | v12: "Dados até dd/mm/aaaa às hh:mm" no canto direito do cabeçalho de todos os painéis (menos a Ficha e os Indicadores 2025), com a data mais recente da fonte principal de cada um. O "Última atualização" de antes (`<Data Update Time>`, só nos Indicadores 2026 e no WhatsApp Consolidado) era o horário da extração no Tableau Cloud, que aparece em UTC: daí as 3 horas a mais do exemplo do documento. A data dos próprios dados está no horário de Brasília e mostra também a data de corte de cada fonte |
 
 ## MKT Whats e MKT Email
 
 | Pedido | Situação | Onde / observação |
 |---|---|---|
-| Histórico dos últimos meses (3, ou 2 fechados + o parcial) nos gráficos principais | **Parcial** | `redesenho_tableau.py`: volumes passam a mostrar 6 meses. Os indicadores com meta mostram 2 barras: o mês atual e um mês de comparação |
+| Histórico dos últimos meses (3, ou 2 fechados + o parcial) nos gráficos principais | **Feito** | `redesenho_tableau.py`: volumes em 6 meses. `tres_meses_tableau.py` (v12): os 14 indicadores com meta e as 3 visões "SLA ... por Fase" mostram o retrasado, o anterior e o atual; com um mês escolhido no "Mês de comparação", ele entra no lugar do retrasado |
 | Cores de semáforo para a saúde do indicador | **Feito** | `redesenho_tableau.py`: verde-água dentro da meta, laranja até 10 pontos abaixo e vermelho abaixo disso; o laranja deixa de ser cor de série |
 | Comparar com o mesmo mês do ano anterior (abril de 2025 × abril de 2026) | **Feito** | `mes_de_comparacao_tableau.py`: parâmetro "Mês de comparação" ao lado do filtro de mês |
-| Mostrar a meta no gráfico (ex.: 95% em 5 min) | **Parcial** | Há linha pontilhada na meta. Falta o nome da meta no título ou rótulo |
+| Mostrar a meta no gráfico (ex.: 95% em 5 min) | **Feito** | Linha pontilhada na meta e, na v12, "TPR – Tempo de Primeira Resposta · meta 95% em até 5 min" no título do WhatsApp. Os demais indicadores já tinham a meta no título |
+| SLA Primeiro Contato → TPR, como no book | **Feito** | v12: títulos e nomes dos cálculos (legendas, dicas). O campo da fonte continua "SLA do Primeiro Contato" |
 | Um gráfico de ofensores dinâmico (N1/N2 por filtro) no lugar de 3 | **Pendente** | |
 | Ofensores só de protocolos finalizados; explicar as categorias NULL | **Pendente** | Conferir a regra na gold do MKT antes de mexer no gráfico |
 | Mesmo formato de ofensores e de retenção no WhatsApp e no e-mail | **Parcial** | `6cbd7ea`: a Retenção do e-mail entrou nos indicadores com meta. Falta igualar os ofensores |
 | Padronizar os painéis de subcanal do WhatsApp | **Feito** | Um painel só, "Whats - Detalhes" |
 | Subcanais de e-mail por filtro | **Feito** | "Email Lojas - Detalhes" |
-| TMO em dias | **Pendente** | |
+| TMO em dias | **Feito** | v12: os gráficos de TMO do MKT (WhatsApp, Email EXP CB, Email Lojas) mostram "2,4 dias". As tabelas dos Indicadores 2026 ficam em horas, como no contrato |
 | TMO por canal (e-mail e MKT separados) e por finalização (Jira, N2) | **Pendente** | |
 | Filtro por Mercado | **Pendente** | No Painel C-SAT (Apps Script) o filtro de Mercado já existe |
 | Outra forma de filtrar por tribo | **Decidir** | Pedido sem detalhe |
@@ -44,12 +45,12 @@ produção:
 
 | Pedido | Situação | Onde / observação |
 |---|---|---|
-| Renomear para "CRM Atendimento" (Dynamics e Service Cloud) | **Pendente** | Simples. Lembrar que o Dynamics deixa de existir em fevereiro de 2027 |
-| Histórico de 3 meses na retenção, como o de protocolos recebidos | **Parcial** | Volumes já em 6 meses. Conferir se a retenção entrou |
+| Renomear para "CRM Atendimento" (Dynamics e Service Cloud) | **Feito** | v12: aba e cabeçalho. A URL da visão no Tableau Cloud muda junto, ao publicar |
+| Histórico de 3 meses na retenção, como o de protocolos recebidos | **Feito** | v12: a "Retenção Encerrados N1" é um dos indicadores de 3 meses |
 | Retenção em N2 repetida | **Decidir** | |
 | Visão por tribo ou frente, como no book, no lugar do top ofensor por sistema | **Decidir** | |
 | Retrabalho junto do volume de entrada × saída, como no book | **Pendente** | |
-| Tirar o gráfico de rechamada até revisar a lógica | **Pendente** | A lógica mudou com o Service Cloud |
+| Tirar o gráfico de rechamada até revisar a lógica | **Feito** | v12: saem Rechamada, % Rechamada 6 meses, Tabela Rechamada, Tabela de Tarefas Rechamada e o botão da tabela (e a fonte Dynamics - Base para Rechamada, que só elas usavam). Continuam na v11 para quando a lógica for revista. O espaço foi para as visões por fase, agora com 3 meses |
 
 ## Outras abas
 
@@ -57,9 +58,21 @@ produção:
 |---|---|---|
 | Service Now | Acompanhar chamados em aberto por tribo: histórico de registro, aging (mais de 5, 10 e 20 dias), volume por fila e top ofensor pelo resumo | **Pendente**. É uma visão nova, de chamados em aberto, não de abertos no mês |
 | Solicitações | Nome melhor para a visão consolidada | **Decidir** |
-| Backlog | Data de corte | **Pendente**. Igual ao item geral |
+| Backlog | Data de corte | **Feito** na v12: "Dados até" do Carimbo Tempo do Histórico Backlog Diário |
 | Retrabalho | Histórico de volume dos últimos meses | **Parcial**. Volumes em 6 meses no redesenho; conferir esta aba |
 | Resenhas | "Não está trazendo as informações" | **Conferir** na versão Databricks |
 | C-Sat | Filtro por Mercado | **Feito** no Painel C-SAT (Apps Script) |
 | C-Sat | Agrupar o filtro de Canal (ativo, reativo etc.) | **Pendente**. Falta a regra de agrupamento |
 | Dynamics - CB, Service Cloud | (abas vazias no documento) | |
+
+## Lista de Desejos_Tableau (planilha)
+
+Planilha com o status de cada sugestão, aba "Indicadores". Situação dos itens marcados como "Não feito", na v12:
+
+| Sugestão | Situação | Onde / observação |
+|---|---|---|
+| Categorizar os indicadores e construir agrupamentos separados | **Parcial** | Abas agrupadas e coloridas pela aba "Separação de Abas" (ver "Organizar os temas em pastas" acima) |
+| Datas/horário de atualização em todas as abas; fuso horário | **Feito** | "Dados até" no cabeçalho de cada painel, no horário de Brasília. Todas as fontes `dexp - …` atualizam juntas às 9h30 no Tableau Cloud; o horário diferente vinha do UTC |
+| Histórico de 3 meses dos indicadores contratuais | **Pendente** | Os indicadores com meta dos painéis já mostram 3 meses. A tabela dos Indicadores 2026 é a do contrato, um mês por vez; Notificação de Incidente e QA vêm da planilha gravada por `coleta/google_sheets/indicadores_contratuais.gs`, que guarda um mês por linha, então o histórico existe e falta a visão |
+| Revisitar o DE/PARA dos ofensores por tribo | **Respondido** | Nenhum usa a descrição resumida. MKT (WhatsApp e e-mail): pela **Função do Sistema** do atendimento, na aba Base_MKT da planilha de mapeamento de tribos (`src/gold/mkt.py`; desde out/2026, join pela aba agrupada). Dynamics/Service Cloud: pela **Experience** da tarefa, aba Base Dynamics. Service Now: pelo **Grupo de atribuição** (a fila), aba Base_GruposServiceNow. Mudar a regra é mudar essas abas, que o time de melhoria contínua mantém |
+| SLA Primeiro Contato → TPR | **Feito** | Ver MKT Whats acima |

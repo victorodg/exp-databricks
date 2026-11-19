@@ -185,6 +185,19 @@ Melhorias de visualização ficam em versões novas do workbook, geradas a parti
   anterior e do atual, meta pontilhada, cor pela meta: verde-água dentro, laranja até 10 pontos abaixo, vermelho
   mais abaixo); volumes de um mês passam a mostrar 6 meses; o laranja sai das visões que não são indicador; filtros
   de data sem fim fixo.
+- `ferramentas/mes_de_comparacao_tableau.py`: parâmetro "Mês de comparação" ao lado do filtro de mês dos painéis.
+- `ferramentas/tres_meses_tableau.py` (v12): os indicadores com meta e as visões "SLA ... por Fase" mostram 3 meses:
+  o retrasado, o anterior e o atual; com um mês escolhido no "Mês de comparação", o escolhido no lugar do retrasado.
+- `ferramentas/revisao_dash_tableau.py` (v12): pedidos da revisão dos dashboards (`docs/revisao_dash_valeria.md`):
+  CRM Atendimento no lugar de Dynamics Consolidado e sem os gráficos de rechamada, TPR no lugar de SLA Primeiro
+  Contato, "Dados até" no cabeçalho de cada painel, TMO do MKT em dias e abas agrupadas por visão.
+
+A v12 sai da v11 com os dois últimos, nessa ordem:
+
+```powershell
+.venv\Scripts\python.exe ferramentas\tres_meses_tableau.py "validacao\tableau\Daily Experiencia BR - Databricks v11.twbx" validacao\tableau\tmp.twbx
+.venv\Scripts\python.exe ferramentas\revisao_dash_tableau.py validacao\tableau\tmp.twbx "validacao\tableau\Daily Experiencia BR - Databricks v12.twbx"
+```
 
 ## Fontes publicadas no Tableau Cloud
 
