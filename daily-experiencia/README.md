@@ -168,7 +168,7 @@ cópia não sobrescrever o de produção). Precisa de um workbook modelo em que 
 Tableau Desktop:
 
 ```powershell
-.venv\Scripts\python.exe ferramentas	rocar_fontes_tableau.py <original.twbx> <modelo.twbx> <saída.twbx>
+.venv\Scripts\python.exe ferramentas\trocar_fontes_tableau.py <original.twbx> <modelo.twbx> <saída.twbx>
 ```
 
 Melhorias de visualização ficam em versões novas do workbook, geradas a partir da anterior (a de entrada não muda):
@@ -197,6 +197,15 @@ A v12 sai da v11 com os dois últimos, nessa ordem:
 ```powershell
 .venv\Scripts\python.exe ferramentas\tres_meses_tableau.py "validacao\tableau\Daily Experiencia BR - Databricks v11.twbx" validacao\tableau\tmp.twbx
 .venv\Scripts\python.exe ferramentas\revisao_dash_tableau.py validacao\tableau\tmp.twbx "validacao\tableau\Daily Experiencia BR - Databricks v12.twbx"
+```
+
+- `ferramentas/visao_geral_tableau.py` (v13, a partir da v12): indicadores contratuais e de monitoração da tabela
+  Indicadores 2026 em barras de 3 meses (mesma fonte, filtros e medida da tabela), painel novo "Visão Geral" com
+  todos eles e, no topo da aba Resenhas, o SLA D+1 dos 4 apps juntos em 3 meses e a tabela por semana de cada app e do
+  total.
+
+```powershell
+.venv\Scripts\python.exe ferramentas\visao_geral_tableau.py "validacao\tableau\Daily Experiencia BR - Databricks v12.twbx" "validacao\tableau\Daily Experiencia BR - Databricks v13.twbx"
 ```
 
 Antes de abrir uma versão gerada por script, `ferramentas/validar_ordem_tableau.py <workbook.twbx>` confere a ordem
