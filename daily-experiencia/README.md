@@ -212,6 +212,29 @@ Antes de abrir uma versão gerada por script, `ferramentas/validar_ordem_tableau
 dos elementos contra workbooks que o Tableau já salvou. Elemento fora de ordem faz o Tableau recusar o workbook
 inteiro (erro D2E8DA72), e o esquema dele não vem na instalação.
 
+Para ver como os painéis ficam de verdade, `ferramentas/renderizar_tableau.py <workbook.twbx> <pasta> [painel ...]`
+publica uma cópia "zz teste - …" em 3. SANDBOX, baixa a imagem de cada painel renderizada pelo Tableau Cloud (com os
+dados do dia) e apaga a cópia. A cópia vai sem as duas fontes do Google Drive (Notificação de Incidente e QA, Backlog
+do Dynamics), que precisam de autorização OAuth; as planilhas delas aparecem vazias. O validador de ordem não pega
+erro de desenho (cor, corte, fundo): só a imagem mostra. Rode uma renderização por vez: o token pessoal do Tableau
+vale para uma sessão só, e uma segunda entrada derruba a primeira (o script entra de novo quando a sessão cai, mas a
+outra execução perde a dela). Cada painel leva de 1 a 3 minutos. Coisas que só a imagem mostrou na v13:
+
+- mapa de cores de um campo, guardado na fonte, só vale se o campo também estiver declarado na fonte
+  (`column-instance`), e a declaração tem de entrar em ordem alfabética: no fim da lista, a tabela (extensão "table")
+  da mesma fonte deixa de carregar. Na fonte MKT Brasil Completo Nivel, mesmo em ordem, a declaração derruba as
+  bases de cálculo da Retenção do Email Lojas e do Email EXP CB; ali o status fica como na v11 e a Retenção Resolvidos
+  do e-mail continua azul (`FONTES_SEM_DECLARACAO` em `revisao_dash_tableau.py`);
+- numa planilha de texto, a cor e a fonte vêm do estilo da célula, não do rótulo;
+- imagem de fundo fica em "ajustar" (mantém a proporção): painel mais alto que a imagem a centraliza. O fundo da
+  Resenhas com a altura nova é gerado por `ferramentas/gerar_fundo_resenhas.py` (Python do Anaconda, que tem o Pillow)
+  e fica em `ferramentas/imagens/`;
+- planilha nova num painel precisa de `<zoom type="entire-view"/>` no ponto de vista, senão o texto sai cortado.
+
+Os gráficos de TMO do MKT ("TMO N2 e N3 ORIGEM MKT", "TMO Email …") saem vazios desde a v11: a gold
+`dexp_gold_mkt_brasil_completo` quase não tem protocolos com status "Resolvido N2/N3" de junho de 2026 para cá (0 a 3
+por mês; o resto é "EXPCN Desconsiderar"). Falta conferir com o extract de produção.
+
 ## Fontes publicadas no Tableau Cloud
 
 Para quem consome o painel não precisar de acesso ao Databricks, `coleta/publicar_tableau.py` cria 18 fontes

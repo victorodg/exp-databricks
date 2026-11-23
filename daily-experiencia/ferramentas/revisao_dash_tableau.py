@@ -34,6 +34,7 @@ from lxml import etree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from unificar_paineis_tableau import novo_calculo, renomear_painel  # noqa: E402
+from redesenho_tableau import CORES_META, estilo_da_fonte  # noqa: E402
 
 CRM_ANTIGO, CRM_NOVO = "Dynamics Consolidado", "CRM Atendimento"
 CABECALHO_ANTIGO, CABECALHO_NOVO = "DYNAMICS CONSOLIDADO", "CRM ATENDIMENTO"
@@ -49,7 +50,10 @@ TABELA_ENCERRADO = "Dynamics CB+CF Tabela Encerrado"
 TPR = "TPR – Tempo de Primeira Resposta"
 TITULOS_TPR = {
     # planilha -> [(texto antigo do trecho do título, texto novo)]
-    "Whats GN SLA Primeiro Contato": [("SLA Primeiro Contato", f"{TPR} · meta 95% em até 5 min")],
+    # a meta vai para o subtítulo: no título, a zona do Whats - Detalhes quebrava a linha em "5 / min"
+    "Whats GN SLA Primeiro Contato": [("SLA Primeiro Contato", TPR),
+                                      ("  mês atual, anterior e de comparação · cor pela meta",
+                                       "  meta 95% em até 5 min · 3 meses · cor pela meta")],
     "WhatsApp Consolidado SLA Prim. Cont.": [("WhatsApp SLA Primeiro Contato", f"WhatsApp {TPR}"),
                                              ("95%", "95% em até 5 min")],
     "Tb SLA WhatsApp": [("WhatsApp SLA Primeiro Contato", f"WhatsApp {TPR}")],
@@ -280,6 +284,10 @@ def planilha_dados_ate(raiz, ds, campo, modelo_janela):
     celula = etree.SubElement(estilo, "style-rule", element="cell")
     etree.SubElement(celula, "format", attr="text-align", value="right")
     etree.SubElement(celula, "format", attr="vertical-align", value="center")
+    # numa tabela de texto a cor e a fonte vêm da célula (como nas tabelas dos Indicadores 2026), não do rótulo
+    etree.SubElement(celula, "format", attr="color", value="#ffffff")
+    etree.SubElement(celula, "format", attr="font-weight", value="bold")
+    etree.SubElement(celula, "format", attr="font-size", value="9")
     fundo = etree.SubElement(estilo, "style-rule", element="table")
     etree.SubElement(fundo, "format", attr="background-color", value="#00000000")
     panes = etree.SubElement(table, "panes")
@@ -294,6 +302,10 @@ def planilha_dados_ate(raiz, ds, campo, modelo_janela):
     rotulo = etree.SubElement(etree.SubElement(pane, "customized-label"), "formatted-text")
     run = etree.SubElement(rotulo, "run", bold="true", fontcolor="#ffffff", fontsize="8")
     run.text = f"<[{ds_nome}].{instancia}>"
+    # numa marca de texto, a cor que vale é a da marca, não a do rótulo: sem isto o texto sai escuro no cabeçalho
+    marca = etree.SubElement(etree.SubElement(pane, "style"), "style-rule", element="mark")
+    etree.SubElement(marca, "format", attr="mark-labels-show", value="true")
+    etree.SubElement(marca, "format", attr="mark-color", value="#ffffff")
     etree.SubElement(table, "rows")
     etree.SubElement(table, "cols")
     etree.SubElement(ws, "simple-id", uuid=novo_uuid())
@@ -328,7 +340,8 @@ def viewpoint(raiz, nome_painel, nome_planilha):
     j = janela(raiz, nome_painel)
     vps = j.find("viewpoints") if j is not None else None
     if vps is not None and not any(v.get("name") == nome_planilha for v in vps):
-        etree.SubElement(vps, "viewpoint", name=nome_planilha)
+        # "ajustar à exibição inteira": sem isso a célula de texto fica estreita e o texto sai cortado ("Dados a..")
+        etree.SubElement(etree.SubElement(vps, "viewpoint", name=nome_planilha), "zoom", type="entire-view")
 
 
 def dados_ate(raiz):
@@ -404,6 +417,59 @@ def tmo_em_dias(raiz):
             print(f"+ {nome}: TMO em dias ({trocas} referências)")
 
 
+# --- 7: cores da meta -----------------------------------------------------------------------------------------
+
+def declarar_na_fonte(ds, instancia):
+    """Põe a column-instance na fonte em ordem alfabética, como o Tableau grava. No fim da lista, fora de ordem, a
+    tabela (extensão "table") do MKT WhatsApp Consolidado deixava de carregar."""
+    instancias = ds.findall("column-instance")
+    depois = next((ci for ci in instancias if ci.get("name") > instancia.get("name")), None)
+    if depois is not None:
+        depois.addprevious(instancia)
+    else:
+        (instancias[-1] if instancias else ds.findall("column")[-1]).addnext(instancia)
+
+
+# Fontes em que a declaração derruba as tabelas (extensão "table") da própria fonte, mesmo em ordem alfabética: na
+# MKT Brasil Completo Nivel, as bases de cálculo da Retenção do Email Lojas e do Email EXP CB saíam em branco
+# (renderização de 23/11/2026). Nas outras fontes as tabelas continuaram aparecendo. Aqui o status fica como na v11 e
+# a Retenção Resolvidos do e-mail continua azul.
+FONTES_SEM_DECLARACAO = {"MKT Brasil Completo Nivel"}
+
+
+def cores_da_meta(raiz):
+    """Todo status de meta usado em cor precisa, na fonte, do mapa de cores e da declaração do campo
+    (column-instance): o mapa só vale para um campo declarado na fonte. Sem um dos dois, o Tableau usa a paleta
+    padrão (azul, laranja e vermelho em ordem alfabética), como acontecia com a Retenção Resolvidos do e-mail, que
+    nem tinha o mapa."""
+    fontes = {d.get("name"): d for d in raiz.find("datasources")}
+    usados = {c.get("column") for c in raiz.find("worksheets").iter("color") if c.get("column")}
+    corrigidos = []
+    for coluna in sorted(usados):
+        m = re.fullmatch(r"\[([^\]]+)\]\.(\[usr:([^:\]]+):nk\])", coluna or "")
+        if not m or m.group(1) not in fontes:
+            continue
+        ds, inst, calc = fontes[m.group(1)], m.group(2), m.group(3)
+        if ds.get("caption") in FONTES_SEM_DECLARACAO:
+            continue
+        col = next((c for c in ds.findall("column") if c.get("name") == f"[{calc}]"), None)
+        if col is None or not (col.get("caption") or "").startswith("Status Meta"):
+            continue
+        mudou = []
+        if not any(e.get("field") == inst for e in ds.iter("encoding")):
+            cor = etree.SubElement(estilo_da_fonte(ds), "encoding", attr="color", field=inst, type="palette")
+            for valor, hexa in CORES_META.items():
+                etree.SubElement(etree.SubElement(cor, "map", to=hexa), "bucket").text = f'"{valor}"'
+            mudou.append("mapa")
+        if not any(ci.get("name") == inst for ci in ds.findall("column-instance")):
+            declarar_na_fonte(ds, etree.Element("column-instance", column=col.get("name"), derivation="User",
+                                                name=inst, pivot="key", type="nominal"))
+            mudou.append("declaração")
+        if mudou:
+            corrigidos.append(f"{col.get('caption')} ({' e '.join(mudou)})")
+    print(f"+ cores da meta: {corrigidos}")
+
+
 # --- 6: abas ----------------------------------------------------------------------------------------------------
 
 def abas(raiz):
@@ -445,6 +511,7 @@ def main():
     dados_ate(raiz)
     tmo_em_dias(raiz)
     abas(raiz)
+    cores_da_meta(raiz)
     print(f"Fontes sem uso removidas: {remover_fontes_sem_uso(raiz)}")
 
     # nada pode apontar para planilha que saiu

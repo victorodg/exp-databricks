@@ -117,6 +117,43 @@ def por_fase_em_tres_meses(raiz, ws, parametro):
     meta.addnext(extra)
 
 
+def regra(ws, elemento):
+    estilo = ws.find("table/style")
+    achada = next((r for r in estilo if r.get("element") == elemento), None)
+    if achada is None:
+        achada = etree.SubElement(estilo, "style-rule", element=elemento)
+    return achada
+
+
+def compactar(raiz):
+    """Com 3 barras no espaço de 2, a terceira saía cortada em zonas baixas (SLA Cliente e SLA 5 horas do CRM).
+    Nas planilhas de 3 meses: o eixo fica sem título (como nos SLA das Resenhas) e com no máximo 24 px, e os rótulos
+    dos campos das linhas ("Fase", "Month, Year of ...") saem."""
+    calculos = {c.get("name").strip("[]") for c in raiz.iter("column")
+                if (c.get("caption") or "").startswith(PREFIXO_CALCULO) and c.find("calculation") is not None}
+    feitas = 0
+    for ws in raiz.find("worksheets"):
+        if not any(any(n in (f.get("column") or "") for n in calculos) for f in ws.iter("filter")):
+            continue
+        medida = (ws.find("table/cols").text or "").strip()
+        if not re.fullmatch(r"\[[^\]]+\]\.\[usr:[^\]]+:qk\]", medida):
+            continue
+        eixo = regra(ws, "axis")
+        for f in list(eixo.findall("format")):
+            if f.get("attr") == "title" and f.get("field") == medida:
+                eixo.remove(f)
+            elif f.get("attr") == "height" and f.get("field") == medida and int(f.get("value")) > 24:
+                f.set("value", "24")
+        etree.SubElement(eixo, "format", attr="title", **{"class": "0"}, field=medida, scope="cols", value="")
+        planilha = regra(ws, "worksheet")
+        for f in list(planilha.findall("format")):
+            if f.get("attr") == "display-field-labels" and f.get("scope") == "rows":
+                planilha.remove(f)
+        etree.SubElement(planilha, "format", attr="display-field-labels", scope="rows", value="false")
+        feitas += 1
+    return feitas
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     entrada, saida = Path(sys.argv[1]), Path(sys.argv[2])
@@ -135,6 +172,7 @@ def main():
     for nome in POR_FASE:
         por_fase_em_tres_meses(raiz, planilhas[nome], parametro)
         print(f"+ {nome}: uma barra por mês em cada fase")
+    print(f"Planilhas de 3 meses compactadas: {compactar(raiz)}")
 
     restantes = [e.sourceline for e in raiz.iter() if any(PADRAO_ANTIGO in v for v in e.attrib.values())]
     if restantes:

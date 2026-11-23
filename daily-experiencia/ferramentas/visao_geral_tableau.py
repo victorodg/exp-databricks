@@ -28,7 +28,7 @@ from lxml import etree
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from redesenho_tableau import (ABAIXO, CORES_META, DENTRO, DERIVACOES_DE_DATA, FAIXA_ABAIXO,  # noqa: E402
                                MUITO_ABAIXO, estilo_da_fonte)
-from revisao_dash_tableau import definicao_do_campo, janela, novo_uuid, painel  # noqa: E402
+from revisao_dash_tableau import declarar_na_fonte, definicao_do_campo, janela, novo_uuid, painel  # noqa: E402
 from tres_meses_tableau import PREFIXO_CALCULO, SUBTITULO_NOVO, formula, parametro_de_mes  # noqa: E402
 from unificar_paineis_tableau import dependencia_parametro, filtrar_por_calculo, novo_calculo  # noqa: E402
 
@@ -64,6 +64,8 @@ BORDA = "#cbd4db"
 COR_SECAO = "#16293a"
 
 RESENHAS = "Resenhas"
+FUNDO_RESENHAS, FUNDO_RESENHAS_NOVO = "Image/Main Daily EXP Resenhas.png", "Image/Main Daily EXP Resenhas 1466x2690.png"
+ARQUIVO_FUNDO_RESENHAS = Path(__file__).resolve().parent / "imagens" / "Main Daily EXP Resenhas 1466x2690.png"
 RESENHAS_3_MESES = ("Tb SLA Resenhas Consolidado", "Resenhas - SLA D+1 todos os apps",
                     "SLA D+1 – todos os apps", 0.85, A_CONFIRMAR)
 RESENHAS_SEMANAS = "Resenhas - SLA D+1 por semana"
@@ -133,6 +135,10 @@ def calculo_status(ds, expressao, titulo, meta):
                      f'IF {expressao} >= {meta} THEN "{DENTRO}" ELSEIF {expressao} >= {piso} THEN "{ABAIXO}" '
                      f'ELSE "{MUITO_ABAIXO}" END'})
     ds.findall("column")[-1].addnext(calc)
+    # o mapa de cores da fonte se liga a uma instância declarada na própria fonte; sem ela o Tableau usa a paleta
+    # padrão (foi o que aconteceu na primeira v13: azul, laranja e vermelho em ordem alfabética)
+    declarar_na_fonte(ds, etree.Element("column-instance", column=calc.get("name"), derivation="User",
+                                        name=f"[usr:{calc.get('name').strip('[]')}:nk]", pivot="key", type="nominal"))
     cor = etree.SubElement(estilo_da_fonte(ds), "encoding", attr="color",
                            field=f"[usr:{calc.get('name').strip('[]')}:nk]", type="palette")
     for valor, hexa in CORES_META.items():
@@ -195,7 +201,7 @@ def titulo(ws, texto, meta, observacao, subtitulo):
 
 # --- 1. indicador em barras de 3 meses -------------------------------------------------------------------------
 
-def kpi_tres_meses(raiz, modelo, parametro, base_nome, nome, texto, meta, observacao):
+def kpi_tres_meses(raiz, modelo, parametro, base_nome, nome, texto, meta, observacao, subtitulo=SUBTITULO_NOVO):
     base = planilhas(raiz)[base_nome]
     ws = copiar_planilha(raiz, base, nome)
     view = ws.find("table/view")
@@ -239,6 +245,14 @@ def kpi_tres_meses(raiz, modelo, parametro, base_nome, nome, texto, meta, observ
     for f in list(nova.iter("format")):  # formatos de campos do modelo que não existem aqui
         if f"[{M_DS}]." in (f.get("field") or ""):
             f.getparent().remove(f)
+    # % com uma casa, como nos indicadores que já estão certos (SLA App AVON); o eixo sem título vem do modelo
+    regras = {r.get("element"): r for r in nova.find("style")}
+    etree.SubElement(regras["cell"], "format", attr="text-format", field=medida, value="p0.0%")
+    rotulos = regras.get("label")
+    if rotulos is None:
+        rotulos = etree.Element("style-rule", element="label")
+        regras["header"].addnext(rotulos)
+    etree.SubElement(rotulos, "format", attr="text-format", field=medida, value="p0.0%")
     sobra = "".join(etree.tostring(nova.find(tag), encoding="unicode") for tag in ("style", "panes", "rows", "cols"))
     if f"[{M_DS}]." in sobra and ds_nome != M_DS:
         raise SystemExit(f"{nome}: sobrou campo do modelo")
@@ -254,7 +268,7 @@ def kpi_tres_meses(raiz, modelo, parametro, base_nome, nome, texto, meta, observ
     for tag in ("subtotals",):
         for e in tabela.findall(tag):
             tabela.remove(e)
-    titulo(ws, texto, meta, observacao, SUBTITULO_NOVO)
+    titulo(ws, texto, meta, observacao, subtitulo)
     print(f"+ {nome}: {m_inst} de {base_nome} por {data}, meta {round(meta * 100)}%")
     return ws
 
@@ -277,13 +291,6 @@ def resenhas_por_semana(raiz, parametro):
     instancia(dep, f"[{data}]", "None", f"[none:{data}:qk]", "quantitative")
     instancia(dep, f"[{data}]", "Week-Trunc", f"[twk:{data}:ok]", "ordinal")
     instancia(dep, "[App Nome]", "None", "[none:App Nome:nk]", "nominal")
-    grupo = etree.Element("column", caption="Apps", datatype="string", name=novo_calculo(), role="dimension",
-                          type="nominal")
-    etree.SubElement(grupo, "calculation", {"class": "tableau", "formula": '"Apps"'})
-    ds.findall("column")[-1].addnext(grupo)
-    dep.insert(0, copy.deepcopy(grupo))
-    g_inst = f"[none:{grupo.get('name').strip('[]')}:nk]"
-    instancia(dep, grupo.get("name"), "None", g_inst, "nominal")
     meta = RESENHAS_3_MESES[3]
     status = calculo_status(ds, expressao_da_medida(m_inst), "SLA D+1 por semana", meta)
     dep.insert(0, copy.deepcopy(status))
@@ -305,30 +312,30 @@ def resenhas_por_semana(raiz, parametro):
     celula = etree.SubElement(estilo, "style-rule", element="cell")
     etree.SubElement(celula, "format", attr="text-align", value="center")
     etree.SubElement(celula, "format", attr="text-format", field=medida, value="p0%")
-    etree.SubElement(celula, "format", attr="height", field=f"[{ds_nome}].[none:App Nome:nk]", value="26")
+    etree.SubElement(celula, "format", attr="height", field=f"[{ds_nome}].[none:App Nome:nk]", value="22")
     cabecalho = etree.SubElement(estilo, "style-rule", element="header")
-    etree.SubElement(cabecalho, "format", attr="width", field=f"[{ds_nome}].{g_inst}", value="40")
+    # semana como "16/11" (o formato de data do Tableau vai com * na frente, como "*m/d/yyyy" no Superstore)
+    etree.SubElement(cabecalho, "format", attr="text-format", field=f"[{ds_nome}].[twk:{data}:ok]", value="*dd/mm")
+    rotulos_campos = etree.SubElement(estilo, "style-rule", element="worksheet")
+    etree.SubElement(rotulos_campos, "format", attr="display-field-labels", scope="rows", value="false")
+    etree.SubElement(rotulos_campos, "format", attr="display-field-labels", scope="cols", value="false")
     fundo = etree.SubElement(estilo, "style-rule", element="table")
     etree.SubElement(fundo, "format", attr="background-color", value="#00000000")
     panes = etree.Element("panes")
     pane = etree.SubElement(panes, "pane", {"selection-relaxation-option": "selection-relaxation-allow"})
     etree.SubElement(etree.SubElement(pane, "view"), "breakdown", value="auto")
-    etree.SubElement(pane, "mark", {"class": "Square"})
+    etree.SubElement(pane, "mark", {"class": "Text"})  # texto na cor da meta: o quadrado ficava sob o rótulo
     enc = etree.SubElement(pane, "encodings")
     etree.SubElement(enc, "color", column=f"[{ds_nome}].{s_inst}")
     etree.SubElement(enc, "text", column=medida)
     rotulo = etree.SubElement(etree.SubElement(pane, "customized-label"), "formatted-text")
     for trecho in ("<", medida, ">"):
-        etree.SubElement(rotulo, "run", bold="true", fontsize="9").text = trecho
-    regra = etree.SubElement(etree.SubElement(pane, "style"), "style-rule", element="mark")
-    etree.SubElement(regra, "format", attr="mark-labels-show", value="true")
-    etree.SubElement(regra, "format", attr="mark-labels-cull", value="false")
-    linhas = etree.Element("rows")
-    linhas.text = f"([{ds_nome}].{g_inst} / [{ds_nome}].[none:App Nome:nk])"
+        etree.SubElement(rotulo, "run", bold="true", fontsize="10").text = trecho
+    # total geral das linhas (todos os apps), gravado como no Superstore: <rows total="true">
+    linhas = etree.Element("rows", total="true")
+    linhas.text = f"[{ds_nome}].[none:App Nome:nk]"
     colunas = etree.Element("cols")
     colunas.text = f"[{ds_nome}].[twk:{data}:ok]"
-    subtotais = etree.Element("subtotals")
-    etree.SubElement(subtotais, "column").text = f"[{ds_nome}].{g_inst}"
     for tag, novo in (("style", estilo), ("panes", panes), ("rows", linhas), ("cols", colunas)):
         antigo = tabela.find(tag)
         if antigo is not None:
@@ -337,9 +344,8 @@ def resenhas_por_semana(raiz, parametro):
             tabela.append(novo)
     for e in tabela.findall("subtotals"):
         tabela.remove(e)
-    tabela.find("cols").addnext(subtotais)
     titulo(ws, "SLA D+1 por semana – % de resenhas respondidas em até 1 dia útil", meta, A_CONFIRMAR,
-           f"  últimas {SEMANAS} semanas · cada app e o total dos apps · cor pela meta")
+           f"  últimas {SEMANAS} semanas · cada app e o total · cor pela meta")
     print(f"+ {RESENHAS_SEMANAS}: {m_inst} por app e total, semana de {data}, últimas {SEMANAS}")
     return ws
 
@@ -411,7 +417,7 @@ def visao_geral(raiz, parametro, contratuais, monitoracao):
     j = etree.Element("window", {"class": "dashboard", "name": VISAO_GERAL, "tab-color": COR_ABA})
     vps = etree.SubElement(j, "viewpoints")
     for ws in contratuais + monitoracao:
-        etree.SubElement(vps, "viewpoint", name=ws.get("name"))
+        etree.SubElement(etree.SubElement(vps, "viewpoint", name=ws.get("name")), "zoom", type="entire-view")
     etree.SubElement(j, "active", id="-1")
     etree.SubElement(j, "simple-id", uuid=novo_uuid())
     ficha = janela(raiz, "Ficha de Relatório")
@@ -445,7 +451,14 @@ def faixa_resenhas(raiz, tres_meses, semanas):
     j = janela(raiz, RESENHAS)
     vps = j.find("viewpoints")
     for ws in (tres_meses, semanas):
-        etree.SubElement(vps, "viewpoint", name=ws.get("name"))
+        etree.SubElement(etree.SubElement(vps, "viewpoint", name=ws.get("name")), "zoom", type="entire-view")
+    # a imagem fica em "ajustar" (mantém a proporção): com o painel mais alto ela centralizava e o cabeçalho descia
+    # 125 px. O fundo novo tem a altura do painel (gerar_fundo_resenhas.py)
+    fundos = [z for z in p.iter("zone") if z.get("type-v2") == "bitmap" and z.get("param") == FUNDO_RESENHAS]
+    if not fundos:
+        raise SystemExit(f"{RESENHAS}: fundo {FUNDO_RESENHAS} não encontrado")
+    for z in fundos:
+        z.set("param", FUNDO_RESENHAS_NOVO)
     print(f"+ {RESENHAS}: faixa de {FAIXA_RESENHAS} px no topo (painel de {antiga} para {nova} px)")
 
 
@@ -465,7 +478,7 @@ def main():
     contratuais = [kpi_tres_meses(raiz, modelo, parametro, *c) for c in CONTRATUAIS]
     monitoracao = [kpi_tres_meses(raiz, modelo, parametro, *c) for c in MONITORACAO]
     visao_geral(raiz, parametro, contratuais, monitoracao)
-    resenhas_3 = kpi_tres_meses(raiz, modelo, parametro, *RESENHAS_3_MESES)
+    resenhas_3 = kpi_tres_meses(raiz, modelo, parametro, *RESENHAS_3_MESES, subtitulo="  3 meses · cor pela meta")
     faixa_resenhas(raiz, resenhas_3, resenhas_por_semana(raiz, parametro))
 
     texto = etree.tostring(raiz, encoding="utf-8", xml_declaration=True)
@@ -474,6 +487,8 @@ def main():
         z.writestr(f"{saida.stem}.twb", texto)
         for item, conteudo in outros.values():
             z.writestr(item, conteudo)
+        if FUNDO_RESENHAS_NOVO not in outros:
+            z.write(ARQUIVO_FUNDO_RESENHAS, FUNDO_RESENHAS_NOVO)
     print(f"Gravado em {saida}")
 
 
