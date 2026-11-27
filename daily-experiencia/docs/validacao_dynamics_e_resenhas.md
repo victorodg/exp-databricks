@@ -217,3 +217,19 @@ Aplicado sobre o fluxo publicado em 16/11 (feriados), cópia em
 `validacao/tableau/prep_backup/20261127_1400 - antes da regra de chamado e SLA EXP - ...`. O fluxo alterado ficou em
 `Downloads\Analise SLA - chamado e SLA Experiencia\`. Falta abrir no Prep Builder, rodar e comparar com a gold antes de
 publicar (os 19 avisos de encadeamento de ações que aparecem num validador simples já existem no fluxo de 16/11).
+
+## SLA da Experiência pela etapa só a partir de nov/2026 (27/11/2026)
+
+Decisão de 27/11: a contagem até a etapa da Experiência vale para as tarefas **encerradas a partir de 01/11/2026**
+(`SLA_ETAPA_DESDE` na gold; `[Término Real] >= #2026-11-01#` no cálculo `_Fim SLA Experiência` do Prep). Os meses já
+reportados (até out/2026) voltam ao SLA até o fechamento. A regra de N1/N2 (chamado aberto) continua sem data de corte.
+
+Novembro, Salesforce, filtro do painel (Encerrado em, Retrabalho = Normal), antes → depois:
+
+| Tipo | SLA 24h | SLA 5h | Retenção (N1/N2) |
+|---|---|---|---|
+| Franquias | 54,5% → 68,1% | 20,5% → 23,4% | 100,0% → 80,9% |
+| CF | 80,4% → 91,8% | 34,7% → 53,0% | 99,5% → 99,5% |
+
+Protocolos que mudam no painel em nov/2026: 37 (Franquias 11, CF 26). Fora de novembro só muda o nível N1 → N2:
+9 de Franquias em out/2026 e 1 de CF em ago e em set.

@@ -152,10 +152,16 @@ def marcar_fim_experiencia(df):
 
 
 def fim_sla_experiencia():
-    """Fim da contagem dos SLAs da Experiência (24h e 5h): o fim da etapa da Experiência quando existe; senão, e nas
-    fontes sem etapas (Dynamics e Salesforce antes de 2026), o Término Real. Sem Término Real continua BACKLOG."""
+    """Fim da contagem dos SLAs da Experiência (24h e 5h): o fim da etapa da Experiência quando existe e a tarefa foi
+    encerrada a partir de SLA_ETAPA_DESDE; senão, e nas fontes sem etapas (Dynamics e Salesforce antes de 2026), o
+    Término Real. Sem Término Real continua BACKLOG. Os meses já reportados (até out/2026) não mudam."""
     termino = F.col("termino_real")
-    return F.when(termino.isNotNull(), F.least(F.col("fim_contagem_sla_experiencia"), termino))
+    desde = termino >= F.lit(SLA_ETAPA_DESDE).cast("timestamp")
+    return F.when(termino.isNotNull() & desde, F.least(F.col("fim_contagem_sla_experiencia"), termino)).otherwise(termino)
+
+
+# Decisão de 27/11/2026: a contagem até a etapa da Experiência vale para as tarefas encerradas a partir de nov/2026.
+SLA_ETAPA_DESDE = "2026-11-01"
 
 
 def classificar_nivel(rotulo_1, rotulo_2, olhar_chamado):

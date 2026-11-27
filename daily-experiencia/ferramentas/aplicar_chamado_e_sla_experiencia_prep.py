@@ -8,7 +8,8 @@ as mesmas da gold do Databricks (src/gold/dynamics_e_resenhas.py, commit 023157f
    - Etapa "N1": o filtro "Chamado: NULL" vira "[_Teve Chamado] = 0".
    - "Nivel de Atendimento" (etapa SLA CLIENTE, SLA EXPERIENCIA da visão Encerrado em) e "Fase" (FASE, Tipo
      Protocolo): a verificação do campo Chamado também aceita [_Teve Chamado] = 1.
-3. SLA 24h e 5h da Experiência param no fim da primeira etapa "Aguardando N3 Experiência..." do caso
+3. SLA 24h e 5h da Experiência (tarefas encerradas a partir de 01/11/2026; os meses já reportados não mudam) param
+   no fim da primeira etapa "Aguardando N3 Experiência..." do caso
    ("_Fim Contagem SLA Experiência", {FIXED} MIN da Data fim dessas etapas), e não no fechamento. Caso sem essa etapa e
    as outras fontes continuam no Término Real. Vale nas horas corridas (SEGUNDOS CORRIDOS EXPERIENCIA, nas duas
    visões) e nas horas úteis (Ajuste Horas Uteis). SLA Cliente não muda.
@@ -40,9 +41,10 @@ SLA_CRI = "523a7fdf-4b7c-435c-9020-301ebf015e47"        # SLA CLIENTE, SLA EXPER
 HORAS_UTEIS = "d1858e3f-8de0-4601-901f-da329d3baed5"    # Ajuste Horas Uteis
 FASE_ENC = "86333b52-56e1-4554-84f7-d7cc5ab64a47"       # FASE, Tipo Protocolo (Encerrado em)
 
-FIM = """// Fim da contagem dos SLAs da Experiência: fim da primeira etapa "Aguardando N3 Experiência" do caso (Salesforce
-// desde 2026); sem ela, o Término Real (e-mail "Análise SLA", 27/11/2026)
-IF NOT ISNULL([_Fim Contagem SLA Experiência]) AND [_Fim Contagem SLA Experiência] < [Término Real]
+FIM = """// Fim da contagem dos SLAs da Experiência: fim da primeira etapa "Aguardando N3 Experiência" do caso (Salesforce,
+// tarefas encerradas a partir de 01/11/2026); sem ela, e antes disso, o Término Real (e-mail "Análise SLA", 27/11/2026)
+IF [Término Real] >= #2026-11-01#
+AND NOT ISNULL([_Fim Contagem SLA Experiência]) AND [_Fim Contagem SLA Experiência] < [Término Real]
 THEN [_Fim Contagem SLA Experiência]
 ELSE [Término Real]
 END"""
