@@ -196,3 +196,24 @@ SLA 24h com o filtro do painel (Encerrado em, Retrabalho = Normal), rodado no de
 | nov/2026 | CF | 80,4% | 91,8% |
 
 (O "antes" exclui só a solução "Erro operacional"; as tabelas das seções anteriores não tinham o filtro do painel.)
+
+## As três regras no fluxo do Prep (27/11/2026)
+
+`ferramentas/aplicar_chamado_e_sla_experiencia_prep.py` leva para "Daily Experiencia BR - Dynamics e Resenhas" as
+regras das três seções acima, iguais à gold:
+- "Dados a partir 2026" (Encerrados) e "Dados a partir de 2026" (Criados): Remapear "Chamado aberto" → "Abrir chamado";
+  `_Teve Chamado` e `_Fim Contagem SLA Experiência` por caso, com `{FIXED [Número da Ocorrência ...] : MAX/MIN(...)}`
+  sobre colunas por linha que saem na mesma etapa.
+- "N1": o filtro "Chamado: NULL" vira `[_Teve Chamado] = 0`. As agregações "Remover Duplicadas" (N1 e Criados 2026)
+  e "Remover Duplicados" (Retrabalho) levam as colunas novas (MIN).
+- "Nivel de Atendimento" (SLA CLIENTE, SLA EXPERIENCIA da visão Encerrado em) e "Fase" (FASE, Tipo Protocolo): Chamado
+  preenchido **ou** `_Teve Chamado = 1`.
+- `_Fim SLA Experiência` (fim da etapa da Experiência, ou o Término Real) em SEGUNDOS CORRIDOS EXPERIENCIA nas duas
+  visões e em `_Dia da Semana Termino`, `_Data Fim Referência` e `_Término Útil` (Ajuste Horas Uteis).
+- As colunas `_` novas saem no fim de "SLA CLIENTE, SLA EXPERIENCIA" (Criado em) e de "FASE, Tipo Protocolo"
+  (Encerrado em): o extract não ganha colunas.
+
+Aplicado sobre o fluxo publicado em 16/11 (feriados), cópia em
+`validacao/tableau/prep_backup/20261127_1400 - antes da regra de chamado e SLA EXP - ...`. O fluxo alterado ficou em
+`Downloads\Analise SLA - chamado e SLA Experiencia\`. Falta abrir no Prep Builder, rodar e comparar com a gold antes de
+publicar (os 19 avisos de encadeamento de ações que aparecem num validador simples já existem no fluxo de 16/11).
