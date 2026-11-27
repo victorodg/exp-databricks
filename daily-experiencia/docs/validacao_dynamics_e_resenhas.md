@@ -233,3 +233,15 @@ Novembro, Salesforce, filtro do painel (Encerrado em, Retrabalho = Normal), ante
 
 Protocolos que mudam no painel em nov/2026: 37 (Franquias 11, CF 26). Fora de novembro só muda o nível N1 → N2:
 9 de Franquias em out/2026 e 1 de CF em ago e em set.
+
+## Regra do chamado aberto (N1/N2) também só a partir de nov/2026 (27/11/2026)
+
+Decisão de 27/11: a conversão "Chamado aberto" → "Abrir chamado" e o `teve_chamado` por caso valem para as tarefas
+encerradas a partir de 01/11/2026 e para as ainda abertas (`CHAMADO_DESDE`, `regra_chamado()` na gold;
+`IFNULL([Término Real], NOW()) >= #2026-11-01#` no Prep, onde o Remapear virou o cálculo `_Solução`, porque o Remapear
+não aceita condição). Antes disso fica a regra antiga: N1 só olha o campo Chamado da própria linha.
+
+Rodado no dev em 27/11 e comparado com a gold da manhã (mesmos dados): até out/2026 nada muda (nível, SLA, solução e
+número de linhas iguais). Em nov/2026 mudam 206 protocolos do Salesforce, 37 deles no painel (Franquias 11: 9 de N1
+para N2 e 4 no SLA 24h; CF 26: 19 no SLA 24h e o resto no SLA 5h). A tabela de novembro da seção anterior continua
+valendo.

@@ -83,11 +83,12 @@ ETAPAS_N1 = [
 ]
 ETAPAS_N2 = ["Acompanhamento tecnologia - espaço digital", "Análise Correção Sistema - SM", "Abertura do chamado"]
 # "Chamado aberto" é a solução do Atendimento Franquias (desde set/2026) para o mesmo passo que no CF é "Abrir chamado".
-# Ela é gravada como "Abrir chamado" (CHAMADO_ABERTO_COMO_CF), porque os filtros de Solução das planilhas do Tableau
-# (SLA EXP, SLA 5h, N2, Ofensores) são listas de inclusão que só conhecem "Abrir chamado".
-SOLUCOES_CHAMADO = ["Abrir chamado", "Chamado aberto"]
-CHAMADO_ABERTO_COMO_CF = {"Abrir chamado": ["Chamado aberto"]}
-SOLUCOES_N2 = SOLUCOES_CHAMADO + ["Card criado no Jira"]
+# A partir de CHAMADO_DESDE ela é gravada como "Abrir chamado", porque os filtros de Solução das planilhas do Tableau
+# (SLA EXP, SLA 5h, N2, Ofensores) são listas de inclusão que só conhecem "Abrir chamado". Decisão de 27/11/2026: as
+# regras do chamado aberto (esta e `teve_chamado`) valem para as tarefas encerradas a partir de nov/2026 (e as abertas);
+# os meses já reportados não mudam.
+CHAMADO_DESDE = "2026-11-01"
+SOLUCOES_N2 = ["Abrir chamado", "Card criado no Jira"]
 SEGUNDOS_24H, SEGUNDOS_5H = 86400, 18000
 
 DEDUP_SALESFORCE = ["aplicativo_com_problemas", "caso_pai_chamado", "chamado", "data_de_criacao", "data_do_sla", "etapa",
@@ -133,13 +134,25 @@ def chamado_preenchido():
     return F.col("chamado").isNotNull() & (F.trim(F.col("chamado")) != "")
 
 
+def regra_chamado():
+    """Verdadeiro para as tarefas encerradas a partir de CHAMADO_DESDE e para as ainda abertas."""
+    return F.coalesce(F.col("termino_real"), F.current_timestamp()) >= F.lit(CHAMADO_DESDE).cast("timestamp")
+
+
+def chamado_aberto_como_cf(df):
+    """"Chamado aberto" (Atendimento Franquias) vira "Abrir chamado" nas tarefas da regra nova."""
+    return df.withColumn("solucao", F.when(regra_chamado() & igual("solucao", "Chamado aberto"), F.lit("Abrir chamado"))
+                                     .otherwise(F.col("solucao")))
+
+
 def marcar_teve_chamado(df):
-    """Coluna `teve_chamado`: o caso abriu chamado em alguma etapa (solução "Abrir chamado"/"Chamado aberto") ou veio com
-    o campo Chamado preenchido. O relatório do Salesforce traz uma linha por etapa e o campo Chamado não é preenchido no
-    Atendimento Franquias (o INC fica no "Registro de Chamado"), então a solução das outras linhas do caso é o que vale."""
-    linha = F.when(igual("solucao", *SOLUCOES_CHAMADO) | chamado_preenchido(), 1).otherwise(0)
-    caso = Window.partitionBy("numero_da_ocorrencia")
-    return df.withColumn("teve_chamado", F.max(linha).over(caso) == 1)
+    """Coluna `teve_chamado`: o caso abriu chamado em alguma etapa (solução "Abrir chamado", já com o "Chamado aberto"
+    convertido) ou veio com o campo Chamado preenchido. O relatório do Salesforce traz uma linha por etapa e o campo
+    Chamado não é preenchido no Atendimento Franquias (o INC fica no "Registro de Chamado"), então a solução das outras
+    linhas do caso é o que vale. Antes de CHAMADO_DESDE fica a regra antiga: só o campo Chamado da própria linha."""
+    linha = F.when(igual("solucao", "Abrir chamado") | chamado_preenchido(), 1).otherwise(0)
+    caso = F.max(linha).over(Window.partitionBy("numero_da_ocorrencia")) == 1
+    return df.withColumn("teve_chamado", F.when(regra_chamado(), caso).otherwise(chamado_preenchido()))
 
 
 def marcar_fim_experiencia(df):
@@ -222,7 +235,7 @@ salesforce_legado = (
 
 # COMMAND ----------
 
-criados_sf = silver("salesforce_cf_criados").withColumn("solucao", remapear("solucao", CHAMADO_ABERTO_COMO_CF))
+criados_sf = silver("salesforce_cf_criados").transform(chamado_aberto_como_cf)
 
 # [9] Dynamics, sem tratamento
 criado_dynamics = silver("dynamics_criados_em").withColumn("fonte", F.lit("Dynamics"))
@@ -287,7 +300,7 @@ visao_criado = (
 
 # COMMAND ----------
 
-encerrados_sf = silver("salesforce_cf_encerrados").withColumn("solucao", remapear("solucao", CHAMADO_ABERTO_COMO_CF))
+encerrados_sf = silver("salesforce_cf_encerrados").transform(chamado_aberto_como_cf)
 
 # [12] Dynamics, sem tratamento
 encerrado_dynamics = silver("dynamics_termino_real").withColumn("fonte", F.lit("Dynamics"))
@@ -330,7 +343,7 @@ DEDUP_SITUACAO = DEDUP_SALESFORCE + ["id_caso_completo", "situacao", "teve_chama
 encerrado_sf_2026 = uniao(
     deduplicar(encerrados_2026.where(manter("solucao", "Erro operacional") & manter("status_da_atividade", "Finalizado"))
                .withColumn("situacao", F.lit("Retrabalho")), "numero_da_ocorrencia", DEDUP_SITUACAO, ["tipo_de_registro_do_caso"]),
-    encerrados_2026.where(manter("solucao", *SOLUCOES_CHAMADO)).withColumn("situacao", F.lit("N2")),
+    encerrados_2026.where(manter("solucao", "Abrir chamado")).withColumn("situacao", F.lit("N2")),
     deduplicar(encerrados_2026.where(~F.col("teve_chamado") & manter("solucao", "Caso resolvido", "Resolvido"))
                .withColumn("situacao", F.lit("N1")), "numero_da_ocorrencia", DEDUP_SITUACAO, ["tipo_de_registro_do_caso"]),
 )

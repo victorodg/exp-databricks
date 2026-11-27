@@ -1,10 +1,14 @@
 """Leva para o fluxo do Prep "Daily Experiencia BR - Dynamics e Resenhas" as regras do e-mail "Análise SLA" (27/11/2026),
 as mesmas da gold do Databricks (src/gold/dynamics_e_resenhas.py, commit 023157f). Só o Salesforce a partir de 2026 muda.
 
+Todas as regras valem para as tarefas encerradas a partir de 01/11/2026 (e as abertas); os meses já reportados não
+mudam (decisão de 27/11/2026).
+
 1. "Chamado aberto" (solução do Atendimento Franquias) vira "Abrir chamado", nas cargas Criados e Encerrados de 2026.
    Os filtros de Solução das planilhas do painel só conhecem "Abrir chamado".
 2. N1/N2 sem depender do campo Chamado (que o Atendimento Franquias não preenche): "_Teve Chamado" = 1 quando alguma
-   linha do caso tem solução "Abrir chamado" ou o campo Chamado preenchido ({FIXED} pelo número da ocorrência).
+   linha do caso tem solução "Abrir chamado" ou o campo Chamado preenchido ({FIXED} pelo número da ocorrência). Antes
+   de 01/11/2026, só o campo Chamado da própria linha, como era.
    - Etapa "N1": o filtro "Chamado: NULL" vira "[_Teve Chamado] = 0".
    - "Nivel de Atendimento" (etapa SLA CLIENTE, SLA EXPERIENCIA da visão Encerrado em) e "Fase" (FASE, Tipo
      Protocolo): a verificação do campo Chamado também aceita [_Teve Chamado] = 1.
@@ -76,9 +80,17 @@ def remover(colunas, nome):
     return acao(".v1.RemoveColumns", nome, columnNames=colunas)
 
 
-def remapear_chamado():
-    return acao(".v2019_1_4.Remap", "Remapear Solução: Chamado aberto para Abrir chamado", columnName="Solução",
-                values={'"Abrir chamado"': ['"Abrir chamado"', '"Chamado aberto"']}, groupMethodProps=None, fieldId="")
+NOVA_REGRA = "IFNULL([Término Real], NOW()) >= #2026-11-01#"
+
+
+def chamado_aberto_como_cf():
+    """"Chamado aberto" vira "Abrir chamado" nas tarefas encerradas desde 01/11/2026 e nas abertas (o Remapear do
+    Prep não aceita condição, então é um cálculo novo no lugar da Solução)."""
+    return [
+        coluna("_Solução", f'IF [Solução] = "Chamado aberto" AND {NOVA_REGRA} THEN "Abrir chamado"\nELSE [Solução]\nEND'),
+        remover(["Solução"], "Remover Solução (substituída por _Solução)"),
+        acao(".v1.RenameColumn", "_Solução renomeado como Solução", columnName="_Solução", rename="Solução"),
+    ]
 
 
 def anotacoes(no):
@@ -169,16 +181,19 @@ def aplicar(caminho):
 
     # 1 e as colunas por caso, nas cargas de 2026 (depois do filtro de data, que não separa linhas de um mesmo caso)
     anexar(nos[ENC_2026], [
-        remapear_chamado(),
+        *chamado_aberto_como_cf(),
         coluna("_Linha com Chamado", 'IF [Solução] = "Abrir chamado" THEN 1\n'
                                      'ELSEIF NOT ISNULL([Chamado]) AND TRIM([Chamado]) <> "" THEN 1\nELSE 0\nEND'),
-        coluna("_Teve Chamado", f"{{FIXED {CASO} : MAX([_Linha com Chamado])}}"),
+        coluna("_Teve Chamado Caso", f"{{FIXED {CASO} : MAX([_Linha com Chamado])}}"),
+        # Antes de 01/11/2026 fica a regra antiga: só o campo Chamado da própria linha
+        coluna("_Teve Chamado", f'IF {NOVA_REGRA} THEN [_Teve Chamado Caso]\n'
+                                'ELSEIF NOT ISNULL([Chamado]) AND TRIM([Chamado]) <> "" THEN 1\nELSE 0\nEND'),
         coluna("_Fim Etapa Experiência", 'IF STARTSWITH([Etapa 1], "Aguardando N3 Experi") THEN [Data fim] END'),
         coluna("_Fim Contagem SLA Experiência", f"{{FIXED {CASO} : MIN([_Fim Etapa Experiência])}}"),
-        remover(["_Linha com Chamado", "_Fim Etapa Experiência"], "Remover colunas auxiliares por linha"),
+        remover(["_Linha com Chamado", "_Teve Chamado Caso", "_Fim Etapa Experiência"], "Remover colunas auxiliares por linha"),
     ])
     anexar(nos[CRI_2026], [
-        remapear_chamado(),
+        *chamado_aberto_como_cf(),
         coluna("_Fim Etapa Experiência", 'IF STARTSWITH([Etapa 1], "Aguardando N3 Experi") THEN [Data fim] END'),
         coluna("_Fim Contagem SLA Experiência", f"{{FIXED {CASO} : MIN([_Fim Etapa Experiência])}}"),
         remover(["_Fim Etapa Experiência"], "Remover coluna auxiliar por linha"),
