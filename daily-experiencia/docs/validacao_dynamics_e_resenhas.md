@@ -111,3 +111,88 @@ Regras:
 
 Sem feriado no caminho, o resultado é o de antes (segunda às 08:00; +1 dia, ou +3 na sexta). Testes das funções no
 cluster: 20/11 (sexta, feriado) começa em 23/11 08:00 com prazo 24/11; 24/12/2026 tem prazo 28/12; 31/12/2026, 04/01/2027.
+
+## Chamado aberto no Salesforce sem depender do campo Chamado (27/11/2026)
+
+Origem: e-mail "Análise SLA" (Suelen e Valéria, nov/2026), caso 03517078. No **Atendimento Franquias** (desde set/2026)
+a solução de abertura de chamado é **"Chamado aberto"**, e não "Abrir chamado" como no CF, e o campo **Chamado** do caso
+vem vazio no relatório: o INC fica no "Registro de Chamado" do Service Cloud. Em out–nov/2026 só 4 de 19 casos de
+Franquias com chamado aberto tinham o número no relatório; no CF, 23 de 26. O INC está no ServiceNow, com o número do
+caso na descrição (ex.: INC1204953 → "03517078 - Franquia").
+
+Efeito antes da correção: todos os casos de Franquias com chamado aberto saíam como **N1 / Fase 1**: "Chamado aberto" não
+estava nas soluções de N2, e a linha "Resolvido" entrava como N1 porque o campo Chamado estava vazio.
+
+Regra nova (Databricks, `src/gold/dynamics_e_resenhas.py`, Salesforce encerrado a partir de 2026):
+- "Chamado aberto" vale como "Abrir chamado" (`SOLUCOES_CHAMADO`), nas visões Criado em e Encerrado em.
+- `teve_chamado` (por caso): alguma linha do caso tem solução de chamado **ou** o campo Chamado preenchido. A linha
+  "Resolvido" só entra como N1 quando o caso não abriu chamado em nenhuma etapa; o campo Chamado deixa de ser necessário.
+- O nível e a Fase da visão Encerrado em usam `teve_chamado` além do campo Chamado.
+
+Simulação com os dados de 27/11 (silver Salesforce encerrados):
+
+| Mês | Tipo | N1 antes → depois | N2 antes → depois | Retenção antes → depois |
+|---|---|---|---|---|
+| out/2026 | Franquias | 50 → 42 | 0 → 10 | 100,0% → 80,8% |
+| nov/2026 | Franquias | 44 → 38 | 0 → 9 | 100,0% → 80,9% |
+| ago/2026 | CF | 154 → 153 | 4 → 4 | 97,5% → 97,5% |
+| set/2026 | CF | 148 → 147 | 5 → 5 | 96,7% → 96,7% |
+
+Pendente: aplicar a mesma regra no fluxo do Prep e pedir a Processos/CRM que o Atendimento Franquias preencha o campo
+Chamado do caso (há também um caso CF com o valor de teste "XPTO", 01360639).
+
+## SLA da Experiência para na solução registrada, não no fechamento do caso (27/11/2026)
+
+Origem: mesmo e-mail "Análise SLA". O SLA de 24h (e o de 5h) da Experiência contava da abertura do caso até o
+**fechamento** (`Data/Hora de fechamento`). Caso que abre chamado fica aberto até o INC ser resolvido e estourava o prazo
+mesmo com a Experiência tratando no mesmo dia (03517078: tratado em 14/10 10:15, fechado em 26/10 09:04).
+
+O relatório do Salesforce já traz uma linha por etapa, com `Data início` e `Data fim`. Regra nova (Salesforce a partir de
+2026, visões Criado em e Encerrado em):
+- **Fim da contagem** = `Data fim` da **primeira** etapa "Aguardando N3 Experiência" (ou "... - Tecnologia") do caso,
+  quando a Experiência registra a primeira solução (resolvido, chamado aberto ou erro operacional). Fica na coluna
+  `fim_contagem_sla_experiencia` da gold.
+- Caso sem etapa da Experiência, Dynamics e Salesforce antes de 2026: continua o Término Real.
+- O início continua sendo a abertura do caso. O SLA Cliente não muda (continua até o fechamento).
+- Onde: `marcar_fim_experiencia()` e `fim_sla_experiencia()` em `src/gold/dynamics_e_resenhas.py`, usadas nas horas
+  corridas e nas horas úteis (8h–22h, seg–sex).
+
+Casos do e-mail: 03517078 e 03693308 passam a DENTRO DO PRAZO; 03586077 continua FORA (ficou de 16/10 a 27/10 na única
+etapa da Experiência).
+
+Rodado no dev em 27/11 (visão Encerrado em, % DENTRO DO PRAZO):
+
+| Mês | Tipo | SLA 24h antes → depois | SLA 5h antes → depois |
+|---|---|---|---|
+| set/2026 | Franquias | 54,5% → 95,5% | 9,1% → 43,2% |
+| set/2026 | CF | 65,1% → 84,1% | 26,2% → 49,2% |
+| out/2026 | Franquias | 47,2% → 87,8% | 3,3% → 20,3% |
+| out/2026 | CF | 68,9% → 92,0% | 14,3% → 36,6% |
+| nov/2026 | Franquias | 45,2% → 77,4% | 10,5% → 28,2% |
+| nov/2026 | CF | 76,3% → 93,5% | 22,8% → 58,1% |
+
+Pendente: a mesma regra no fluxo do Prep; validar com o time (Suelen/Valéria) se a primeira etapa é o fim certo para
+caso que volta à Experiência (ex.: 03693308 voltou em 21/10 16:49 e saiu em 22/10 12:09).
+
+## Erro operacional no SLA: mesma regra do Dynamics (27/11/2026)
+
+Verificado no workbook "Daily Experiencia BR - Databricks v13": o retrabalho já sai do SLA igual nas duas fontes.
+- Planilhas de SLA (SLA EXP, SLA 5h, SLA EXP/5h/Cliente por Fase, N2, Ofensores): o filtro de Solução é uma lista de
+  inclusão sem "Erro operacional" (Salesforce) e sem "Solicitação não procedente - Desvio operacional" (Dynamics).
+- "Tab. Ind. Dynamics SLA 24h": filtro `Retrabalho = Normal`; a gold marca Retrabalho para as duas soluções.
+- Na gold, a coluna `sla_experiencia` continua calculada para o retrabalho; quem tira do indicador é o painel.
+
+Como essas listas só conhecem "Abrir chamado", o "Chamado aberto" do Atendimento Franquias passa a ser gravado como
+**"Abrir chamado"** (`CHAMADO_ABERTO_COMO_CF`, na leitura das silvers do Salesforce). Sem isso, a linha N2 dos casos de
+Franquias com chamado sumiria das planilhas de SLA e de N2.
+
+SLA 24h com o filtro do painel (Encerrado em, Retrabalho = Normal), rodado no dev em 27/11:
+
+| Mês | Tipo | Antes (fim = fechamento) | Depois (fim = etapa da Experiência) |
+|---|---|---|---|
+| out/2026 | Franquias | 50,0% | 73,1% |
+| out/2026 | CF | 73,9% | 93,0% |
+| nov/2026 | Franquias | 54,5% | 68,1% |
+| nov/2026 | CF | 80,4% | 91,8% |
+
+(O "antes" exclui só a solução "Erro operacional"; as tabelas das seções anteriores não tinham o filtro do painel.)

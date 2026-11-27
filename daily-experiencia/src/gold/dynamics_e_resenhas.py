@@ -20,6 +20,7 @@ import os
 import sys
 from functools import reduce
 
+from pyspark.sql import Window
 from pyspark.sql import functions as F
 
 sys.path.append(os.path.abspath(".."))
@@ -81,7 +82,12 @@ ETAPAS_N1 = [
     "Análise Site Força de Vendas", "Análise Site Natura", "Cancelamento de Pedido", "Aguardando N3 Experiência",
 ]
 ETAPAS_N2 = ["Acompanhamento tecnologia - espaço digital", "Análise Correção Sistema - SM", "Abertura do chamado"]
-SOLUCOES_N2 = ["Abrir chamado", "Card criado no Jira"]
+# "Chamado aberto" é a solução do Atendimento Franquias (desde set/2026) para o mesmo passo que no CF é "Abrir chamado".
+# Ela é gravada como "Abrir chamado" (CHAMADO_ABERTO_COMO_CF), porque os filtros de Solução das planilhas do Tableau
+# (SLA EXP, SLA 5h, N2, Ofensores) são listas de inclusão que só conhecem "Abrir chamado".
+SOLUCOES_CHAMADO = ["Abrir chamado", "Chamado aberto"]
+CHAMADO_ABERTO_COMO_CF = {"Abrir chamado": ["Chamado aberto"]}
+SOLUCOES_N2 = SOLUCOES_CHAMADO + ["Card criado no Jira"]
 SEGUNDOS_24H, SEGUNDOS_5H = 86400, 18000
 
 DEDUP_SALESFORCE = ["aplicativo_com_problemas", "caso_pai_chamado", "chamado", "data_de_criacao", "data_do_sla", "etapa",
@@ -123,13 +129,43 @@ def nivel_definicoes(regra_antiga):
     return F.when(regra_definicoes(), F.coalesce(nova, regra_antiga)).otherwise(regra_antiga)
 
 
+def chamado_preenchido():
+    return F.col("chamado").isNotNull() & (F.trim(F.col("chamado")) != "")
+
+
+def marcar_teve_chamado(df):
+    """Coluna `teve_chamado`: o caso abriu chamado em alguma etapa (solução "Abrir chamado"/"Chamado aberto") ou veio com
+    o campo Chamado preenchido. O relatório do Salesforce traz uma linha por etapa e o campo Chamado não é preenchido no
+    Atendimento Franquias (o INC fica no "Registro de Chamado"), então a solução das outras linhas do caso é o que vale."""
+    linha = F.when(igual("solucao", *SOLUCOES_CHAMADO) | chamado_preenchido(), 1).otherwise(0)
+    caso = Window.partitionBy("numero_da_ocorrencia")
+    return df.withColumn("teve_chamado", F.max(linha).over(caso) == 1)
+
+
+def marcar_fim_experiencia(df):
+    """Coluna `fim_contagem_sla_experiencia`: fim da primeira etapa "Aguardando N3 Experiência..." do caso, quando a
+    Experiência registra a primeira solução (resolvido, chamado aberto ou erro operacional). O relatório do Salesforce
+    traz uma linha por etapa, com Data início e Data fim. Pedido do e-mail "Análise SLA" (nov/2026): o SLA de 24h da
+    Experiência para quando a solução é registrada, e não quando o caso fecha (ex.: 03517078, que esperou o INC)."""
+    fim = F.when(F.col("etapa_1").like("Aguardando N3 Experi%"), F.col("data_fim"))
+    return df.withColumn("fim_contagem_sla_experiencia", F.min(fim).over(Window.partitionBy("numero_da_ocorrencia")))
+
+
+def fim_sla_experiencia():
+    """Fim da contagem dos SLAs da Experiência (24h e 5h): o fim da etapa da Experiência quando existe; senão, e nas
+    fontes sem etapas (Dynamics e Salesforce antes de 2026), o Término Real. Sem Término Real continua BACKLOG."""
+    termino = F.col("termino_real")
+    return F.when(termino.isNotNull(), F.least(F.col("fim_contagem_sla_experiencia"), termino))
+
+
 def classificar_nivel(rotulo_1, rotulo_2, olhar_chamado):
-    """Nivel de Atendimento (N1/N2) e Fase (Fase 1/Fase 2) usam a mesma regra; a versão 'Encerrado em' também olha o Chamado."""
+    """Nivel de Atendimento (N1/N2) e Fase (Fase 1/Fase 2) usam a mesma regra; a versão 'Encerrado em' também olha se o
+    caso abriu chamado (campo Chamado ou `teve_chamado`, que só existe no Salesforce a partir de 2026)."""
     regra = (F.when(igual("etapa", *ETAPAS_N1), rotulo_1)
               .when(igual("etapa", *ETAPAS_N2), rotulo_2)
               .when(igual("solucao", *SOLUCOES_N2), rotulo_2))
     if olhar_chamado:
-        regra = regra.when(F.col("chamado").isNotNull() & (F.col("chamado") != ""), rotulo_2)
+        regra = regra.when(chamado_preenchido() | F.coalesce(F.col("teve_chamado"), F.lit(False)), rotulo_2)
     return regra.otherwise(rotulo_1)
 
 
@@ -180,7 +216,7 @@ salesforce_legado = (
 
 # COMMAND ----------
 
-criados_sf = silver("salesforce_cf_criados")
+criados_sf = silver("salesforce_cf_criados").withColumn("solucao", remapear("solucao", CHAMADO_ABERTO_COMO_CF))
 
 # [9] Dynamics, sem tratamento
 criado_dynamics = silver("dynamics_criados_em").withColumn("fonte", F.lit("Dynamics"))
@@ -208,7 +244,9 @@ criado_sf_legado = (
 criado_sf_2026 = (
     criados_sf
     .where(filtro_data("data_de_criacao", de="2026-01-01"))
-    .transform(lambda df: deduplicar(df, "numero_da_ocorrencia", DEDUP_SALESFORCE + ["id_caso_completo"],
+    .transform(marcar_fim_experiencia)
+    .transform(lambda df: deduplicar(df, "numero_da_ocorrencia",
+                                     DEDUP_SALESFORCE + ["id_caso_completo", "fim_contagem_sla_experiencia"],
                                      ["tipo_de_registro_do_caso"]))
     .withColumn("status_da_atividade", remapear("status_da_atividade",
                                                 {k: v for k, v in STATUS_SEM_EMOJI.items() if k != "Cliente"}))
@@ -220,7 +258,7 @@ criado_sf_2026 = (
 visao_criado = (
     uniao(criado_sf_nov_dez25, criado_sf_legado, criado_dynamics, criado_sf_2026)
     .withColumn("dias_corridos_cliente", tb.diff_dias(F.col("termino_real"), F.col("data_do_sla")))
-    .withColumn("segundos_corridos_experiencia", tb.diff_segundos(F.col("data_de_criacao"), F.col("termino_real")))
+    .withColumn("segundos_corridos_experiencia", tb.diff_segundos(F.col("data_de_criacao"), fim_sla_experiencia()))
     .withColumn("sla_cliente", F.when(F.col("termino_real").isNull(), "BACKLOG")
                                 .when(F.col("dias_corridos_cliente") >= 0, "DENTRO DO PRAZO")
                                 .otherwise("FORA DO PRAZO"))
@@ -243,7 +281,7 @@ visao_criado = (
 
 # COMMAND ----------
 
-encerrados_sf = silver("salesforce_cf_encerrados")
+encerrados_sf = silver("salesforce_cf_encerrados").withColumn("solucao", remapear("solucao", CHAMADO_ABERTO_COMO_CF))
 
 # [12] Dynamics, sem tratamento
 encerrado_dynamics = silver("dynamics_termino_real").withColumn("fonte", F.lit("Dynamics"))
@@ -277,13 +315,17 @@ encerrados_2026 = (
     .where(filtro_data("termino_real", de="2026-01-01"))
     .withColumn("status_da_atividade", remapear("status_da_atividade",
                                                 {"Finalizado": ["✅ Finalizado"], "Cancelado": ["❌ Cancelado"]}))
+    .transform(marcar_teve_chamado)
+    .transform(marcar_fim_experiencia)
 )
-DEDUP_SITUACAO = DEDUP_SALESFORCE + ["id_caso_completo", "situacao"]
+DEDUP_SITUACAO = DEDUP_SALESFORCE + ["id_caso_completo", "situacao", "teve_chamado", "fim_contagem_sla_experiencia"]
+# N1 é o caso resolvido que não abriu chamado em nenhuma etapa. Antes o Prep olhava só o campo Chamado vazio, e os casos
+# do Atendimento Franquias com chamado aberto (campo sempre vazio) entravam como N1.
 encerrado_sf_2026 = uniao(
     deduplicar(encerrados_2026.where(manter("solucao", "Erro operacional") & manter("status_da_atividade", "Finalizado"))
                .withColumn("situacao", F.lit("Retrabalho")), "numero_da_ocorrencia", DEDUP_SITUACAO, ["tipo_de_registro_do_caso"]),
-    encerrados_2026.where(manter("solucao", "Abrir chamado")).withColumn("situacao", F.lit("N2")),
-    deduplicar(encerrados_2026.where(manter("chamado", None) & manter("solucao", "Caso resolvido", "Resolvido"))
+    encerrados_2026.where(manter("solucao", *SOLUCOES_CHAMADO)).withColumn("situacao", F.lit("N2")),
+    deduplicar(encerrados_2026.where(~F.col("teve_chamado") & manter("solucao", "Caso resolvido", "Resolvido"))
                .withColumn("situacao", F.lit("N1")), "numero_da_ocorrencia", DEDUP_SITUACAO, ["tipo_de_registro_do_caso"]),
 )
 
@@ -308,7 +350,7 @@ visao_encerrado = visao_encerrado.withColumn(
 visao_encerrado = (
     visao_encerrado
     .withColumn("dias_corridos_cliente", tb.diff_dias(F.col("termino_real"), F.col("data_do_sla")))
-    .withColumn("segundos_corridos_experiencia", tb.diff_segundos(F.col("data_de_criacao"), F.col("termino_real")))
+    .withColumn("segundos_corridos_experiencia", tb.diff_segundos(F.col("data_de_criacao"), fim_sla_experiencia()))
     .withColumn("sla_cliente", F.when(F.col("termino_real").isNull(), "BACKLOG")
                                 .when(F.col("termino_real") > F.col("data_do_sla"), "FORA DO PRAZO")
                                 .otherwise("DENTRO DO PRAZO"))
@@ -318,8 +360,8 @@ visao_encerrado = (
     .withColumn("sla_5_horas", prazo("segundos_corridos_experiencia", SEGUNDOS_5H))
 )
 
-# [69] Horas úteis: das 8h às 22h, de segunda a sexta (14 horas por dia útil)
-criacao, termino = F.col("data_de_criacao"), F.col("termino_real")
+# [69] Horas úteis: das 8h às 22h, de segunda a sexta (14 horas por dia útil), até o fim da contagem da Experiência
+criacao, termino = F.col("data_de_criacao"), fim_sla_experiencia()
 dia_criacao, dia_termino = tb.dia_semana(criacao), tb.dia_semana(termino)
 inicio_util = (
     F.when(dia_criacao.isin(1, 7), tb.fazer_data_hora(tb.somar_dias(criacao, F.when(dia_criacao == 1, 1).otherwise(2)), 8))
@@ -400,7 +442,7 @@ visao_encerrado = (
 # [73] [74] Base unificada (extract "Dynamics - Termino Real")
 tarefas = (
     uniao(visao_encerrado, visao_criado)
-    .drop("sla_experiencia_24_horas")
+    .drop("sla_experiencia_24_horas", "teve_chamado")
     .withColumn("status_da_atividade", remapear("status_da_atividade", {"Finalizado": ["✅ Finalizado"]}))
     .withColumn("retrabalho", F.when(igual("solucao", "Erro Operacional", DESVIO), "Retrabalho").otherwise("Normal"))
 )
