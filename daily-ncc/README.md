@@ -963,4 +963,4 @@ SLA de Changes, relatório de alertas e Exportar publicados na versão 54 (10/12
 ### FAQ e ajuda com a fonte atual dos incidentes (10/12/2026)
 
 Textos do FAQ (`Index.html`) e da ajuda do MTTR (`JS.html`) passam a citar a aba IC + SEV 3 da Daily (SLA do SEV 3,
-retroativo, MTTR de G até I). Salvo no editor e conferido no /dev; ainda não publicado.
+retroativo, MTTR de G até I). Publicado na versão 57 e conferido no link oficial.
