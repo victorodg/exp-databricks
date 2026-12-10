@@ -424,7 +424,7 @@
 
         <details class="faq-item">
           <summary>E o SLA do SEV 3?</summary>
-          <p>Usa <strong>a mesma regra</strong> do SEV 0/1, com os SEV 3 do Registro de INC: 1º comunicado em até 30 minutos após a definição do impacto, e retroativo conta como dentro. Fica no card <strong>SLA SEV 3</strong> da página SEV 3.</p>
+          <p>Usa <strong>a mesma regra</strong> do SEV 0/1, com os SEV 3 da aba IC + SEV 3 da planilha Daily do mês: 1º comunicado em até 30 minutos após a definição do impacto, e retroativo ou expurgado conta como dentro. Fica no card <strong>SLA SEV 3</strong> da página SEV 3.</p>
         </details>
 
         <details class="faq-item">
@@ -434,12 +434,12 @@
 
         <details class="faq-item">
           <summary>O que é um incidente retroativo? Ele conta como violado?</summary>
-          <p>É o incidente marcado como <strong>retroativo</strong> no Registro de INC. Ele <strong>sempre conta como dentro da meta</strong> do SLA, mesmo que o tempo até o comunicado passe de 30 minutos. Só é violado o incidente <strong>não retroativo</strong> com mais de 30 minutos.</p>
+          <p>É o incidente marcado como <strong>retroativo</strong> (coluna J) na aba IC + SEV 3 da planilha Daily. Ele <strong>sempre conta como dentro da meta</strong> do SLA, mesmo que o tempo até o comunicado passe de 30 minutos. Só é violado o incidente <strong>não retroativo</strong> com mais de 30 minutos.</p>
         </details>
 
         <details class="faq-item">
           <summary>O que é o MTTR e por que ele não tem meta?</summary>
-          <p>MTTR (<em>Mean Time To Restore</em>) é o <strong>tempo médio de restauração</strong>: do horário de <strong>definição do INC</strong> (coluna H) até o <strong>horário do ambiente normalizado</strong> (coluna BA). É apenas uma <strong>média de tempo</strong> para acompanhamento — não entra no cálculo de meta nem de violado. Os cards mostram o MTTR geral, por Tecnologia, por Negócio e dos SEV 0.</p>
+          <p>MTTR (<em>Mean Time To Restore</em>) é o <strong>tempo médio de restauração</strong>: do horário de <strong>definição do INC</strong> (coluna G) até o <strong>fim do impacto</strong> (coluna I) da aba IC + SEV 3, nos SEV 0 e SEV 1. É apenas uma <strong>média de tempo</strong> para acompanhamento — não entra no cálculo de meta nem de violado. Os cards mostram o MTTR geral, por Tecnologia, por Negócio e dos SEV 0.</p>
         </details>
 
 
@@ -520,7 +520,7 @@
 
         <details class="faq-item">
           <summary>De onde vêm os dados e quando são atualizados?</summary>
-          <p>Das <strong>planilhas Google</strong> da operação: Daily NCC, Registro de INC, Requisições/Changes/80x20, Registro e Base de Gestão de Alertas e Análise de tempos. O painel <strong>abre com a última foto</strong> calculada (atualizada a cada 5 minutos, das 6h às 22h) e, em seguida, busca os dados ao vivo. O horário aparece em <strong>"Sincronização"</strong> no banner de Resultados Gerais; o botão <strong>Atualizar</strong> busca tudo de novo na hora.</p>
+          <p>Das <strong>planilhas Google</strong> da operação: Daily NCC (incidentes pela aba IC + SEV 3), Registro de INC (processo e grupo resolvedor do detalhamento), Requisições/Changes/80x20, Registro e Base de Gestão de Alertas e Análise de tempos. O painel <strong>abre com a última foto</strong> calculada (atualizada a cada 5 minutos, das 6h às 22h) e, em seguida, busca os dados ao vivo. O horário aparece em <strong>"Sincronização"</strong> no banner de Resultados Gerais; o botão <strong>Atualizar</strong> busca tudo de novo na hora.</p>
         </details>
 
         <details class="faq-item">

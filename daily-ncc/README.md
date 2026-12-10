@@ -959,3 +959,8 @@ SLA de Changes, relatório de alertas e Exportar publicados na versão 54 (10/12
   `desenharDistribuicoesAlertas`. Mês com pacote antigo no cache mostra "Clique em Atualizar".
 - Publicado na versão 56 e conferido no link oficial com dezembro.
 - Um CSV novo do ServiceNow não conta como mudança de fonte: entra no recálculo do mês aberto (até 60 min) ou no Atualizar.
+
+### FAQ e ajuda com a fonte atual dos incidentes (10/12/2026)
+
+Textos do FAQ (`Index.html`) e da ajuda do MTTR (`JS.html`) passam a citar a aba IC + SEV 3 da Daily (SLA do SEV 3,
+retroativo, MTTR de G até I). Salvo no editor e conferido no /dev; ainda não publicado.
