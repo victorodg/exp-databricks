@@ -957,4 +957,5 @@ SLA de Changes, relatório de alertas e Exportar publicados na versão 54 (10/12
 - Prioridade e Grupo de Atribuição: cada chamado INC do mês uma vez, com o dado dos CSVs do ServiceNow.
 - Backend: Código.gs → `obterDistribuicoesAlertas_` (campo `distribuicoes` de `obterDadosAlertas`); front: JS.html →
   `desenharDistribuicoesAlertas`. Mês com pacote antigo no cache mostra "Clique em Atualizar".
-- Conferido no /dev com dezembro; ainda não publicado.
+- Publicado na versão 56 e conferido no link oficial com dezembro.
+- Um CSV novo do ServiceNow não conta como mudança de fonte: entra no recálculo do mês aberto (até 60 min) ou no Atualizar.
