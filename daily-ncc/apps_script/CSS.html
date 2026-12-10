@@ -1,0 +1,405 @@
+<style>
+  /* Fontes do painel fixas aqui também: valem mesmo quando o Tailwind vem do CDN reserva (que não lê o tailwind.config) */
+  body { font-family: "Plus Jakarta Sans", sans-serif; }
+  .font-mono { font-family: "JetBrains Mono", monospace; }
+
+  /* Animações splash */
+  @keyframes splashSlide { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
+
+  /* Pulso do status online */
+  @keyframes pulse-ring {
+    0%   { transform: scale(0.95); opacity: 0.8; }
+    50%  { transform: scale(1.15); opacity: 0.3; }
+    100% { transform: scale(0.95); opacity: 0.8; }
+  }
+  .status-pulse { animation: pulse-ring 2.5s infinite cubic-bezier(0.4,0,0.6,1); }
+
+  /* Linha SVG animada */
+  .line-path-animate {
+    stroke-dasharray: 1000;
+    stroke-dashoffset: 1000;
+    animation: dash 2.2s ease-out forwards;
+  }
+  @keyframes dash { to { stroke-dashoffset: 0; } }
+
+  /* Arco SVG SLA (GSAP cuida do offset) */
+  .sla-circulo-svg  { transform: rotate(-90deg); }
+  .sla-circulo-fundo { fill: none; stroke: #F1F5F9; stroke-width: 10; }
+  .sla-circulo-valor { fill: none; stroke-width: 10; stroke-linecap: round; stroke-dasharray: 238.76; stroke-dashoffset: 238.76; }
+
+  /* Sparkline bar hover */
+  .sparkline-bar { transition: all 0.25s ease; }
+  .sparkline-bar:hover { filter: brightness(1.15); transform: translateY(-2px); }
+
+  /* Caixinha ao passar o mouse nas colunas (data-dica) — vale para TODOS os gráficos em HTML.
+     É uma caixa única que flutua sobre a página (JS.html → dica flutuante), presa ao cursor e mantida
+     dentro da tela; por isso não é mais cortada pela borda do card/quadro (antes era um ::after dentro dele). */
+  .spark-semana { position: relative; cursor: default; }
+  .spark-semana:hover { filter: none; box-shadow: inset 0 0 0 999px rgba(255,255,255,0.12); }
+  #dica-flutuante {
+    position: fixed; z-index: 9999; display: none; pointer-events: none; max-width: 280px;
+    white-space: pre-line; text-align: left;
+    background: #0f172a; color: #fff; font-size: 11px; font-weight: 600; line-height: 1.45;
+    padding: 6px 10px; border-radius: 8px; box-shadow: 0 8px 20px rgba(15,23,42,0.3);
+  }
+  html.dark #dica-flutuante { background: #f1f5f9; color: #0f172a; }
+
+  /* Page sections */
+  .page-section { display: none; }
+  .page-section.active { display: block; animation: fadeIn 0.35s ease-out; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Scrollbar refinada */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #F1F5F9; }
+  ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+  ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+  /* Toast */
+  @keyframes toastIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+  .toast { animation: toastIn 0.3s ease-out; }
+
+  /* Sidebar mobile */
+  #sidebar { overflow-y: auto; overflow-x: hidden; }
+  @media (max-width: 1023px) {
+    #sidebar { transform: translateX(-100%); }
+    #sidebar.open { transform: translateX(0); }
+  }
+
+  /* Sidebar recolhida (telas grandes): só os ícones. O estado fica em <html class="sidebar-recolhida">. */
+  @media (min-width: 1024px) {
+    .sidebar-recolhida #sidebar { width: 4.75rem; }
+    .sidebar-recolhida #sidebar .rotulo-nav { display: none; }
+    .sidebar-recolhida #sidebar .sidebar-brand { padding-left: 0.75rem; padding-right: 0.75rem; }
+    .sidebar-recolhida #sidebar .sidebar-brand > div { justify-content: center; }
+    .sidebar-recolhida #sidebar nav { padding-left: 0.5rem; padding-right: 0.5rem; }
+    .sidebar-recolhida #sidebar .nav-btn { justify-content: center; padding-left: 0; padding-right: 0; }
+    .sidebar-recolhida #sidebar .nav-btn svg { margin-right: 0; width: 1.15rem; height: 1.15rem; }
+    .sidebar-recolhida #sidebar .nav-btn.active::after { display: none; }
+    .sidebar-recolhida #sidebar .linha-tema { justify-content: center; padding-left: 0; padding-right: 0; margin-top: 0.75rem; }
+    .sidebar-recolhida #sidebar .icone-recolher { transform: rotate(180deg); }
+    .sidebar-recolhida #sidebar > div:last-child > div { justify-content: center; }
+  }
+
+  /* Quando o iframe do Apps Script é mais largo que a janela, o JS encolhe <html> para a parte visível
+     e define --corte-direita; os elementos fixos (modais, splash, overlay, avisos) acompanham. */
+  html, body { max-width: 100%; overflow: hidden; }
+  #splashScreen, #sidebarOverlay, #modal-detalhes, #modal-faq, #modal-ajuda-contextual, #modal-welcome {
+    right: var(--corte-direita, 0px) !important;
+  }
+  #toastContainer { right: calc(1.5rem + var(--corte-direita, 0px)) !important; }
+
+  /* ===== RESPONSIVIDADE =====
+     Os breakpoints do Tailwind olham a largura da TELA; com o menu aberto/recolhido o espaço real muda.
+     .grade-auto distribui os cards pelo espaço disponível (quantos couberem, mínimo --min cada). */
+  .grade-auto { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(var(--min, 190px), 1fr)); }
+  .page-section .grid > *, .page-section .grade-auto > * { min-width: 0; }
+
+  /* Números grandes dos cards: encolhem com a tela em vez de vazar do card */
+  .page-section .text-8xl { font-size: clamp(2.75rem, 5.5vw, 6rem) !important; }
+  .page-section .text-7xl { font-size: clamp(2.5rem, 4.8vw, 4.5rem) !important; }
+  .page-section .text-5xl { font-size: clamp(2rem, 3.6vw, 3rem) !important; }
+  .page-section .text-3xl { font-size: clamp(1.5rem, 2.2vw, 1.875rem) !important; }
+  .page-section .text-8xl, .page-section .text-7xl, .page-section .text-5xl { overflow-wrap: anywhere; }
+
+  /* Cards KPI grandes: menos padding em telas estreitas */
+  @media (max-width: 640px) {
+    .page-section .p-10 { padding: 1.5rem !important; }
+    .page-section .p-8 { padding: 1.25rem !important; }
+  }
+
+  /* Tabelas modais */
+  #modal-body-tabela tr:nth-child(even) td { background: #F8FAFC; }
+  #modal-body-tabela tr:hover td { background: #EFF6FF; }
+  #modal-body-tabela td { padding: 8px 12px; border-bottom: 1px solid #F1F5F9; font-size: 12px; color: #334155; }
+  /* Modo escuro: linhas da tabela do modal escuras (zebra discreta) e texto claro */
+  html.dark #modal-body-tabela td { color: #e2e8f0; border-color: rgba(255,255,255,0.06); background: transparent; }
+  html.dark #modal-body-tabela tr:nth-child(even) td { background: rgba(255,255,255,0.04); }
+  html.dark #modal-body-tabela tr:hover td { background: rgba(56,189,248,0.10); }
+
+  /* Dark mode overrides */
+  html.dark body { background: #0f172a; color: #e2e8f0; }
+  html.dark main { background: #0f172a; }
+  html.dark header { background: #1e293b !important; border-color: rgba(255,255,255,0.08) !important; }
+  html.dark .bg-white { background: #1e293b !important; }
+  html.dark .border-slate-200\/90, html.dark .border-slate-200 { border-color: rgba(255,255,255,0.08) !important; }
+  html.dark .text-slate-900 { color: #f1f5f9 !important; }
+  html.dark .text-slate-800 { color: #e2e8f0 !important; }
+  /* Modo escuro: todo texto cinza vira branco/quase branco para ficar legível no fundo escuro */
+  html.dark .text-slate-700 { color: #f1f5f9 !important; }
+  html.dark .text-slate-600 { color: #e2e8f0 !important; }
+  html.dark .text-slate-500 { color: #e2e8f0 !important; }
+  html.dark .text-slate-400 { color: #cbd5e1 !important; }
+  html.dark .text-slate-300 { color: #cbd5e1 !important; }
+  html.dark .page-section .cards-escuros > div p { color: #cbd5e1 !important; }
+  html.dark .empty-state-container { color: #cbd5e1; }
+  html.dark .empty-title { color: #e2e8f0; }
+  html.dark .tabela-dados td { color: #e2e8f0 !important; }
+  html.dark .sla-prioridade-volume, html.dark .sla-prioridade-fora, html.dark .sla-sem-ocorrencias { color: #cbd5e1; }
+  html.dark .faq-item p { color: #cbd5e1 !important; }
+  /* Gráficos do Google (eixos, datas, legendas, títulos dos eixos, rótulos): texto branco no escuro */
+  html.dark .chart-google svg text { fill: #e2e8f0 !important; }
+  /* Caixinha do Google (tooltip SVG) fica escura para o texto branco aparecer */
+  html.dark .chart-google svg g[clip-path] ~ g rect[fill="#ffffff"],
+  html.dark .chart-google svg path[fill="#ffffff"] { fill: #0f172a !important; }
+  html.dark .chart-google .google-visualization-tooltip { background: #0f172a !important; border-color: #334155 !important; }
+  html.dark .chart-google .google-visualization-tooltip * { color: #e2e8f0 !important; }
+  /* Linhas de grade claras ficam discretas no escuro */
+  html.dark .chart-google svg rect[fill="#f1f5f9"], html.dark .chart-google svg rect[fill="#ebebeb"], html.dark .chart-google svg rect[fill="#cccccc"] { fill: rgba(255,255,255,0.08) !important; }
+  html.dark .bg-slate-50 { background: rgba(255,255,255,0.04) !important; }
+  html.dark .bg-slate-100 { background: rgba(255,255,255,0.06) !important; }
+  html.dark .border-slate-100 { border-color: rgba(255,255,255,0.06) !important; }
+
+  /* Textos cinza mais escuros para facilitar a leitura (só no tema claro e só nos fundos brancos:
+     banner, menu e cards azul-escuros continuam com o cinza claro, que é o que se lê bem no escuro) */
+  html:not(.dark) .bg-white:not(.cards-escuros > *):not(.cards-claros > *) .text-slate-400 { color: #64748b !important; }
+  html:not(.dark) .bg-white:not(.cards-escuros > *):not(.cards-claros > *) .text-slate-500 { color: #475569 !important; }
+  html:not(.dark) .empty-state-container { color: #64748b; }
+  html:not(.dark) .empty-title { color: #475569; }
+
+  /* Modal — botões "Veja de outras formas" (fileira no celular, coluna a partir de 768px) */
+  .botao-visao-modal { flex-shrink: 0; text-align: left; padding: 8px 12px; border-radius: 10px; font-size: 12px; font-weight: 600; line-height: 1.3; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; white-space: nowrap; transition: background .15s ease, border-color .15s ease, color .15s ease; }
+  .botao-visao-modal:hover { border-color: #a5b4fc; color: #3730a3; }
+  .botao-visao-modal.ativo { background: #3730a3; border-color: #3730a3; color: #ffffff; }
+  @media (min-width: 768px) { .botao-visao-modal { width: 100%; white-space: normal; } }
+  html.dark .botao-visao-modal { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.12); color: #e2e8f0; }
+  html.dark .botao-visao-modal:hover { border-color: #818cf8; color: #c7d2fe; }
+  html.dark .botao-visao-modal.ativo { background: #4f46e5; border-color: #4f46e5; color: #ffffff; }
+  html.dark #modal-area-grafico .text-indigo-600 { color: #a5b4fc; }
+
+  /* Links dentro do modal ("Ver chamados →", "← Voltar") */
+  .link-modal { font-size: 12px; font-weight: 700; color: #4f46e5; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; cursor: pointer; background: none; border: 0; padding: 0; }
+  .link-modal:hover { color: #3730a3; }
+  html.dark .link-modal { color: #a5b4fc; }
+  html.dark .link-modal:hover { color: #c7d2fe; }
+
+  /* Garantir que Google Charts não vaze */
+  .chart-google { width: 100%; overflow: hidden; }
+
+  /* Sombra padrão dos cards */
+  .shadow-card { box-shadow: 0 1px 2px rgba(15,23,42,0.04), 0 4px 12px rgba(15,23,42,0.05); }
+
+  /* Hover em todos os cards e painéis das páginas: sobe levemente e ganha sombra */
+  .page-section .rounded-2xl.border { transition: transform .2s ease, box-shadow .2s ease; }
+  .page-section .rounded-2xl.border:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(15,23,42,0.14) !important; }
+
+  /* Cards azul-escuros (KPIs de Incidentes Críticos, SEV 3 e Requisições) — aplicado pelo
+     contêiner .cards-escuros, para não repetir classes em cada card */
+  .page-section .cards-escuros > div {
+    background: linear-gradient(135deg, #0C152C 0%, #12285a 100%) !important;
+    border-color: rgba(56, 189, 248, 0.18) !important;
+  }
+  .page-section .cards-escuros > div h3 { color: #93c5fd !important; }
+  .page-section .cards-escuros > div p { color: #94a3b8 !important; }
+  .page-section .cards-escuros > div span[id] { color: #ffffff !important; }
+  .page-section .cards-escuros > div:hover { box-shadow: 0 14px 30px rgba(12,21,44,0.45) !important; }
+  /* Número grande dos cards: nunca quebra linha ("5.68 / 2") e encolhe com a LARGURA DO CARD
+     (container query: 1cqi = 1% da largura do card), de 1,75rem até 4,5rem. Vale para todas as páginas. */
+  .page-section .cards-escuros > div { container-type: inline-size; }
+  .page-section .cards-escuros > div > span[id],
+  .page-section .cards-escuros > div > div[id] {
+    white-space: nowrap !important;
+    font-size: clamp(1.75rem, 18cqi, 4.5rem) !important;
+    max-width: 100%;
+  }
+
+  /* Cards azul-claros (MTTR) */
+  .page-section .cards-claros > div {
+    background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%) !important;
+    border-color: #bfdbfe !important;
+  }
+  .page-section .cards-claros > div h3 { color: #1e40af !important; }
+  .page-section .cards-claros > div p { color: #3b82f6 !important; }
+  .page-section .cards-claros > div span[id] { color: #1e3a8a !important; }
+
+  /* Tabelas de dados (Alertas, ECABs) */
+  .tabela-dados th { position: sticky; top: 0; z-index: 1; padding: 10px 12px; text-align: left; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; background: #0f172a; color: rgba(255,255,255,0.8); }
+  .tabela-dados td { padding: 8px 12px; border-bottom: 1px solid #F1F5F9; color: #334155; white-space: nowrap; }
+  .tabela-dados tbody tr:nth-child(even) td { background: #F8FAFC; }
+  .tabela-dados tbody tr:hover td { background: #EFF6FF; }
+  html.dark .tabela-dados td { color: #cbd5e1; border-color: rgba(255,255,255,0.06); }
+  html.dark .tabela-dados tbody tr:nth-child(even) td { background: rgba(255,255,255,0.03); }
+  html.dark .tabela-dados tbody tr:hover td { background: rgba(56,189,248,0.08); }
+  /* Filtro de cada coluna do modal (JS.html → montarCabecalhoModal), embaixo do nome da coluna */
+  /* .tabela-dados na frente: ganha do estilo padrão dos campos ([type=search] vinha com fonte e espaçamento maiores) */
+  .tabela-dados .filtro-coluna-modal { display: block; width: 100%; min-width: 90px; max-width: 220px; height: auto; margin-top: 4px; padding: 3px 6px; font-size: 11px; line-height: 1.4; font-weight: 500; text-transform: none; letter-spacing: 0; color: #0f172a; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; }
+  .tabela-dados .filtro-coluna-modal:focus { outline: none; border-color: #60a5fa; box-shadow: 0 0 0 2px rgba(96,165,250,0.35); }
+  html.dark .tabela-dados .filtro-coluna-modal { color: #e2e8f0; background: #1e293b; border-color: rgba(255,255,255,0.18); }
+
+  /* Tag de severidade no modal */
+  .tag-table { display: inline-block; padding: 2px 8px; border-radius: 9999px; color: #fff; font-size: 10px; font-weight: 600; }
+
+  /* Estado vazio dos gráficos */
+  .empty-state-container { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4px; color: #94a3b8; }
+  .empty-icon { font-size: 28px; opacity: 0.6; }
+  .empty-title { font-size: 12px; font-weight: 700; color: #64748b; }
+  .empty-desc { font-size: 11px; }
+
+  /* SLA por prioridade (Resposta e Resoluções) */
+  .sla-prioridade-item { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 16px 8px; border: 1px solid #F1F5F9; border-radius: 16px; background: #F8FAFC; }
+  .sla-circulo-progresso { position: relative; width: 92px; height: 92px; }
+  .sla-circulo-progresso .sla-circulo-svg { width: 100%; height: 100%; }
+  .sla-circulo-percentual { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: "JetBrains Mono", monospace; font-size: 15px; font-weight: 700; }
+  .sla-sem-ocorrencias { width: 92px; height: 92px; display: flex; align-items: center; justify-content: center; border-radius: 9999px; border: 2px dashed #CBD5E1; color: #94a3b8; font-size: 10px; font-weight: 600; line-height: 1.2; padding: 8px; }
+  .sla-prioridade-legenda { margin-top: 10px; font-size: 12px; font-weight: 700; color: #1e293b; }
+  .sla-prioridade-volume, .sla-prioridade-fora { font-size: 11px; color: #64748b; }
+  html.dark .sla-prioridade-item { background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.06); }
+  html.dark .sla-prioridade-legenda { color: #e2e8f0; }
+
+  /* Sidebar — item ativo (página atual). Só o botão com .active recebe o destaque;
+     mudarPagina() move a classe, então o destaque acompanha a página aberta. */
+  .nav-btn.active {
+    background: linear-gradient(to right, #2563eb, #1d4ed8) !important;
+    color: #ffffff !important;
+    font-weight: 600;
+    box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.25), 0 2px 4px -2px rgba(37, 99, 235, 0.25);
+  }
+  .nav-btn.active svg { color: #ffffff !important; }
+  /* Itens não selecionados ficam mais apagados; no hover acendem e deslizam um pouco */
+  .nav-btn { transition: opacity .2s ease, transform .2s ease, background-color .2s ease; }
+  .nav-btn:not(.active) { opacity: .72; }
+  .nav-btn:not(.active):hover { opacity: 1; transform: translateX(3px); }
+  .nav-btn.active::after {
+    content: ""; margin-left: auto; width: 6px; height: 6px; border-radius: 9999px;
+    background: #ffffff; animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+  @keyframes pulse { 50% { opacity: 0.5; } }
+
+  /* Aviso "Aguardando dados" da página 80x20 no modo escuro */
+  html.dark #p8020-aviso, html.dark #at-aviso { background: rgba(139,92,246,0.08) !important; border-color: rgba(167,139,250,0.3) !important; }
+  html.dark #p8020-aviso .text-violet-900, html.dark #at-aviso .text-violet-900 { color: #ddd6fe !important; }
+  html.dark #p8020-aviso p + p, html.dark #p8020-aviso .text-violet-700\/80,
+  html.dark #at-aviso p + p, html.dark #at-aviso .text-violet-700\/80 { color: #a78bfa !important; }
+
+  /* ===== FAQ (perguntas em acordeão) ===== */
+  .faq-item { border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff; transition: border-color .2s ease, box-shadow .2s ease; }
+  .faq-item:hover { border-color: #bfdbfe; }
+  .faq-item[open] { border-color: #93c5fd; box-shadow: 0 4px 12px rgba(37,99,235,0.08); }
+  .faq-item summary { cursor: pointer; list-style: none; padding: 12px 40px 12px 14px; font-size: 13px; font-weight: 700; color: #1e293b; position: relative; }
+  .faq-item summary::-webkit-details-marker { display: none; }
+  .faq-item summary::after { content: "+"; position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 18px; font-weight: 400; color: #3b82f6; transition: transform .2s ease; }
+  .faq-item[open] summary::after { content: "−"; }
+  .faq-item p { padding: 0 14px 14px; font-size: 12px; line-height: 1.6; color: #475569; }
+  html.dark .faq-item { background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.08); }
+  html.dark .faq-item summary { color: #e2e8f0; }
+  html.dark .faq-item p { color: #94a3b8; }
+
+  /* ===== GUIA DE PRIMEIRO ACESSO =====
+     O fundo embaçado cobre a tela toda; um clip-path recorta um "buraco" sobre o item explicado,
+     que fica nítido. #guia-destaque desenha a borda do recorte e bloqueia cliques no item. */
+  #guia-overlay {
+    position: fixed; top: 0; left: 0; bottom: 0; right: var(--corte-direita, 0px); z-index: 250;
+    background: rgba(9, 17, 36, 0.55);
+    backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+    transition: clip-path .3s ease;
+  }
+  #guia-destaque {
+    position: fixed; z-index: 251; border-radius: 18px; pointer-events: auto;
+    box-shadow: 0 0 0 3px #38bdf8, 0 0 0 9px rgba(56, 189, 248, 0.25);
+    transition: left .3s ease, top .3s ease, width .3s ease, height .3s ease, opacity .2s ease;
+  }
+  /* ===== MODO TV (monitor do NOC) =====
+     <html class="modo-tv">: sem menu lateral e sem botões do topo, conteúdo ocupa a tela toda.
+     .tv-ocioso (mouse parado): controles somem e o cursor some. */
+  html.modo-tv #sidebar, html.modo-tv #sidebarOverlay, html.modo-tv .acoes-topo,
+  html.modo-tv header button[onclick="toggleSidebar()"] { display: none !important; }
+  html.modo-tv main > div { max-width: none; }
+  html.modo-tv.tv-ocioso, html.modo-tv.tv-ocioso * { cursor: none !important; }
+  /* Setas grandes nas laterais: página anterior / próxima */
+  .tv-seta {
+    position: fixed; top: 50%; transform: translateY(-50%); z-index: 240;
+    width: 56px; height: 96px; display: flex; align-items: center; justify-content: center;
+    color: #e2e8f0; background: rgba(9,17,36,0.55); border: 1px solid rgba(255,255,255,0.12);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    transition: opacity .4s ease, background .2s ease, color .2s ease;
+  }
+  .tv-seta[hidden] { display: none; }
+  .tv-seta:hover { background: rgba(37,99,235,0.85); color: #fff; }
+  .tv-seta-esquerda { left: 0; border-left: 0; border-radius: 0 16px 16px 0; }
+  .tv-seta-direita { right: var(--corte-direita, 0px); border-right: 0; border-radius: 16px 0 0 16px; }
+  html.tv-ocioso .tv-seta { opacity: 0; pointer-events: none; }
+  #tv-controles {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 240;
+    display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 16px;
+    background: rgba(9,17,36,0.88); border: 1px solid rgba(255,255,255,0.1);
+    box-shadow: 0 12px 30px rgba(0,0,0,0.35); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    transition: opacity .4s ease, transform .4s ease;
+  }
+  #tv-controles[hidden] { display: none; }
+  html.tv-ocioso #tv-controles { opacity: 0; transform: translate(-50%, 12px); pointer-events: none; }
+  .tv-botao { min-width: 34px; height: 32px; padding: 0 10px; border-radius: 10px; font-size: 12px; font-weight: 700; color: #e2e8f0; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); transition: background .2s ease; }
+  .tv-botao:hover { background: rgba(255,255,255,0.16); color: #fff; }
+  .tv-botao-sair { background: rgba(244,63,94,0.18); border-color: rgba(244,63,94,0.35); color: #fecdd3; }
+  .tv-botao-sair:hover { background: rgba(244,63,94,0.35); }
+  /* ===== COMENTÁRIOS NOS QUADROS (JS.html → seção COMENTÁRIOS) =====
+     .cmt-gatilho: balão no canto do quadro (aparece ao passar o mouse; fica fixo quando há comentário)
+     .cmt-canto: triângulo no canto, como o indicador de comentário do Excel */
+  .cmt-gatilho {
+    position: absolute; top: 10px; right: 10px; z-index: 6;
+    display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border-radius: 9999px;
+    font-size: 11px; font-weight: 700; color: #4f46e5; background: #ffffff; border: 1px solid #e0e7ff;
+    box-shadow: 0 2px 8px rgba(15,23,42,0.10); cursor: pointer;
+    opacity: 0; transform: translateY(-2px) scale(0.92); transition: opacity .18s ease, transform .18s ease, background .18s ease;
+  }
+  [data-comentario]:hover > .cmt-gatilho, .cmt-tem > .cmt-gatilho, .cmt-gatilho:focus-visible { opacity: 1; transform: none; }
+  .cmt-gatilho:hover { background: #eef2ff; }
+  .cmt-qtd:empty { display: none; }
+  .cmt-canto {
+    position: absolute; top: 0; right: 0; width: 0; height: 0; z-index: 5; pointer-events: none;
+    border-style: solid; border-width: 0 16px 16px 0; border-color: transparent #6366f1 transparent transparent;
+    border-top-right-radius: 16px; display: none;
+  }
+  .cmt-tem > .cmt-canto { display: block; }
+  html.modo-tv .cmt-gatilho { display: none; }  /* Modo Apresentação: só o triângulo indica comentário */
+  #cmt-popover {
+    position: fixed; z-index: 260; max-width: calc(100vw - 24px);
+    background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px;
+    box-shadow: 0 24px 48px rgba(15,23,42,0.22);
+  }
+  html.dark .cmt-gatilho { background: #1e293b; border-color: #334155; color: #a5b4fc; }
+  html.dark .cmt-gatilho:hover { background: #273449; }
+  html.dark #cmt-popover { background: #0f172a; border-color: #334155; }
+  html.dark #cmt-popover .text-slate-800 { color: #e2e8f0 !important; }
+  html.dark #cmt-popover .text-slate-600 { color: #cbd5e1 !important; }
+  html.dark #cmt-popover .text-slate-900 { color: #f1f5f9 !important; } /* texto do comentário: preto no claro, quase branco no escuro */
+  html.dark #cmt-popover .border-slate-100 { border-color: #1e293b !important; }
+  html.dark #cmt-popover textarea { background: #1e293b; border-color: #334155; color: #e2e8f0; }
+
+  /* Tela final de agradecimento do Modo Apresentação (só depois da última página — tvProxima, JS.html).
+     Fundo próprio, escuro, igual no tema claro e no escuro (como as barras do Modo Apresentação). */
+  #tv-agradecimento {
+    position: fixed; inset: 0; z-index: 245; display: flex; align-items: center; justify-content: center;
+    padding: 24px; text-align: center; color: #e2e8f0;
+    background: radial-gradient(circle at 50% 38%, #12306b 0%, #091124 58%, #050a17 100%);
+    animation: tvAgrEntrar .45s ease-out;
+  }
+  #tv-agradecimento[hidden] { display: none; }
+  .tv-agr-conteudo > * { animation: tvAgrSubir .6s ease-out both; }
+  .tv-agr-conteudo > :nth-child(2) { animation-delay: .08s; }
+  .tv-agr-conteudo > :nth-child(3) { animation-delay: .16s; }
+  .tv-agr-conteudo > :nth-child(n+4) { animation-delay: .24s; }
+  .tv-agr-marca { font-size: 13px; font-weight: 700; letter-spacing: .24em; text-transform: uppercase; color: #22d3ee; }
+  .tv-agr-titulo { margin-top: 14px; font-size: clamp(56px, 10vw, 128px); font-weight: 800; line-height: 1; letter-spacing: -0.02em; color: #ffffff; }
+  .tv-agr-linha { width: 72px; height: 4px; margin: 28px auto 0; border-radius: 9999px; background: linear-gradient(90deg, #2563eb, #22d3ee); }
+  .tv-agr-sub { margin-top: 24px; font-size: clamp(17px, 2vw, 24px); font-weight: 600; color: #cbd5e1; }
+  .tv-agr-sub:empty { display: none; }
+  .tv-agr-sub2 { margin-top: 8px; font-size: clamp(14px, 1.4vw, 17px); color: #94a3b8; }
+  .tv-agr-acoes { margin-top: 44px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; transition: opacity .4s ease; }
+  html.tv-ocioso .tv-agr-acoes { opacity: 0; pointer-events: none; }
+  html.tv-fim #tv-controles, html.tv-fim #tv-seta-proxima { display: none !important; }
+  @keyframes tvAgrEntrar { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes tvAgrSubir { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { #tv-agradecimento, .tv-agr-conteudo > * { animation: none; } }
+
+  /* Filtros Mês/Ano na barra do Modo Apresentação (mesmo visual dos .tv-botao) */
+  .tv-select { -webkit-appearance: none; appearance: none; height: 32px; padding: 0 26px 0 10px; border-radius: 10px; font-size: 12px; font-weight: 700; color: #e2e8f0; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); cursor: pointer; transition: background .2s ease; }
+  .tv-select:hover { background: rgba(255,255,255,0.16); color: #fff; }
+  .tv-select:focus { outline: none; box-shadow: 0 0 0 2px rgba(34,211,238,0.35); }
+  .tv-select option { color: #0f172a; background: #fff; }
+
+  #guia-cartao {
+    position: fixed; z-index: 252; width: 360px; max-width: calc(100vw - 32px);
+    transition: left .3s ease, top .3s ease;
+    animation: fadeIn .3s ease-out;
+  }
+</style>

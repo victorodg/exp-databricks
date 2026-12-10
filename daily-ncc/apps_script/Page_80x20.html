@@ -1,0 +1,193 @@
+<div class="space-y-6">
+
+  <!-- 80x20 — planilha ID_PLANILHA_8020, abas no Config.js (ABA_8020*). Leitura: obterDados8020 (Código.js).
+       O aviso abaixo some quando os dados chegam; se algum quadro falhar, ele lista qual. -->
+  <section id="p8020-aviso" class="rounded-2xl border border-dashed border-violet-300 bg-violet-50/60 p-4 flex items-start gap-3">
+    <div class="w-8 h-8 flex-shrink-0 rounded-xl bg-violet-100 text-violet-600 flex items-center justify-center">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+    </div>
+    <div>
+      <p class="text-sm font-bold text-violet-900">Carregando dados</p>
+      <p class="text-[11px] text-violet-700/80 mt-0.5">Lendo as abas do 80x20.</p>
+    </div>
+  </section>
+
+  <!-- VISÃO: com / sem massivas (troca cards, N1 x N2 por dia, turno, torres, ofensores e Top 5 N2) -->
+  <section class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-sm font-bold text-slate-800">Fluxo de Atividade 80x20 — <span id="p8020-visao-rotulo">com massivas</span></h2>
+      <p class="text-[11px] text-slate-400">SLA ≥ 80% de chamados solucionados em N1</p>
+    </div>
+    <div class="inline-flex items-center p-1 bg-slate-100 border border-slate-200 rounded-lg">
+      <button data-visao-8020="com" onclick="trocarVisao8020('com')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm">Com massivas</button>
+      <button data-visao-8020="sem" onclick="trocarVisao8020('sem')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition-all text-slate-500 hover:text-slate-800">Sem massivas</button>
+    </div>
+  </section>
+
+  <!-- CARDS (abrem a tabela dia a dia da visão escolhida) -->
+  <section class="grade-auto cards-escuros" style="--min:200px">
+
+    <!-- % N1 = Total N1 ÷ Total Geral (cor pela meta de 80%) — div para a cor não ser sobrescrita pelo branco dos cards -->
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('p8020_pct')" data-comentario="80x20 › % Retenção N1">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">% Retenção N1</h3>
+      <div class="text-7xl font-black font-mono tracking-tighter leading-none whitespace-nowrap" id="p8020-pct-n1">--</div>
+      <p class="text-[11px] text-slate-400 mt-2">N1 ÷ Volume total: <span id="p8020-pct-conta">--</span></p>
+    </div>
+
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('p8020_n1')" data-comentario="80x20 › Total N1">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Total N1</h3>
+      <span class="text-7xl font-black text-indigo-600 font-mono tracking-tighter leading-none" id="p8020-n1">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Soma dos dias (coluna B)</p>
+    </div>
+
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('p8020_n2')" data-comentario="80x20 › Total N2">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Total N2</h3>
+      <span class="text-7xl font-black text-sky-600 font-mono tracking-tighter leading-none" id="p8020-n2">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Soma dos dias (coluna C)</p>
+    </div>
+
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('p8020_total')" data-comentario="80x20 › Total Geral">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Total Geral</h3>
+      <span class="text-7xl font-black text-slate-700 font-mono tracking-tighter leading-none" id="p8020-total">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Soma dos dias (coluna D)</p>
+    </div>
+
+  </section>
+
+  <!-- N1 x N2 POR DIA + RESOLUÇÃO EM N1 POR PERÍODO -->
+  <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <div class="lg:col-span-8 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('p8020')" data-comentario="80x20 › N1 x N2 por Dia">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+        <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">N1 x N2 por Dia</h3>
+          <p class="text-[11px] text-slate-400">Chamados de cada dia (colunas A a D da aba CALCULOS)</p>
+        </div>
+      </div>
+      <div id="p8020-grafico-diario" class="chart-google" style="height:280px;min-height:280px">
+        <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+      </div>
+      <div class="pt-3 mt-2 border-t border-slate-100 space-y-2">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] font-bold text-slate-800">
+          <span class="inline-flex items-center"><span class="w-2.5 h-2.5 rounded-sm bg-[#3730a3] mr-1.5"></span>N1 (coluna B)</span>
+          <span class="inline-flex items-center"><span class="w-2.5 h-2.5 rounded-sm bg-[#0284c7] mr-1.5"></span>N2 (coluna C)</span>
+        </div>
+        <p class="text-[13px] font-medium text-slate-700 leading-relaxed">Cada <strong class="font-bold text-slate-900">coluna</strong> é um dia: o número em cima é o total do dia e as duas partes são N1 (embaixo) e N2 (em cima). Passe o mouse para ver os valores, o % de cada nível e a retenção N1.</p>
+      </div>
+    </div>
+
+    <div class="lg:col-span-4 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('p8020_turnos')" data-comentario="80x20 › Resolução em N1 por Período">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+        <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">Resolução em N1 por Período</h3>
+          <p class="text-[11px] text-slate-400">T1, T2 e Automação (contada à parte)</p>
+        </div>
+      </div>
+      <div id="p8020-grafico-turnos" class="chart-google" style="height:280px;min-height:280px">
+        <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+      </div>
+      <div class="pt-3 mt-2 border-t border-slate-100">
+        <p class="text-[13px] font-medium text-slate-700 leading-relaxed">Cada <strong class="font-bold text-slate-900">fatia</strong> é um turno dos chamados resolvidos em N1. A Automação fica separada para mostrar o volume real de resolução manual (T1 e T2).</p>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- EVOLUTIVO POR TORRE (N1 x N2) -->
+  <section class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('p8020_torres')" data-comentario="80x20 › Evolutivo por Torre N1 x N2">
+    <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+      <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+      </div>
+      <div>
+        <h3 class="text-sm font-bold text-slate-800">Evolutivo por Torre N1 x N2</h3>
+        <p class="text-[11px] text-slate-400">Volume consolidado sem considerar os expurgos · <span id="p8020-torres-total" class="font-semibold text-slate-600">--</span></p>
+      </div>
+    </div>
+    <div id="p8020-grafico-torres" class="chart-google" style="height:470px;min-height:470px">
+      <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+    </div>
+    <div class="pt-3 mt-2 border-t border-slate-100 space-y-2">
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] font-bold text-slate-800">
+        <span class="inline-flex items-center"><span class="w-3 h-3 rounded-sm bg-[#3730a3] mr-1.5"></span>N1 — resolvido no 1º nível</span>
+        <span class="inline-flex items-center"><span class="w-3 h-3 rounded-sm bg-[#93c5fd] mr-1.5"></span>N2 — escalado para o 2º nível</span>
+        <span class="inline-flex items-center"><span class="w-3 h-3 rounded-sm bg-[#10b981] mr-1.5"></span>Automação — só na UC4 ("Closed by Caller" na BASE da visão: com ou sem massivas)</span>
+      </div>
+      <p class="text-[13px] font-medium text-slate-700 leading-relaxed">Cada <strong class="font-bold text-slate-900">coluna</strong> é uma torre: o número em cima é o total, as partes são N1 e N2. Embaixo do nome ficam o % resolvido em N1 e o volume de cada parte, com a cor dela (assim os números aparecem mesmo nas partes pequenas). Na <strong class="font-bold text-slate-900">UC4</strong>, a automação sai do N1/N2 e aparece como uma terceira parte (o total da coluna não muda). Passe o mouse para ver também o %.</p>
+    </div>
+  </section>
+
+  <!-- TOP 5 CATEGORIAS N2 + CENÁRIOS DE EXPURGO + TOTAL DE MASSIVAS — os três na mesma linha (telas largas);
+       em telas médias ficam 2 + 1 e no celular um embaixo do outro -->
+  <section class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+
+    <!-- Top 5 Categorias N2 (muda com a visão com/sem massivas) -->
+    <div class="min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('p8020_servicos')" data-comentario="80x20 › Top 5 Categorias N2">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-3 pr-10">
+        <div class="w-7 h-7 flex-shrink-0 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div class="min-w-0">
+          <h3 class="text-sm font-bold text-slate-800">Top 5 — Categorias N2</h3>
+          <p class="text-[11px] text-slate-400 truncate">Serviços com mais chamados escalados para N2</p>
+        </div>
+      </div>
+      <div id="p8020-servicos" class="chart-google flex-1" style="min-height:210px">
+        <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+      </div>
+    </div>
+
+    <!-- Cenários de Expurgo (fixo, não muda com a visão) -->
+    <div class="min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('p8020_expurgos')" data-comentario="80x20 › Cenários de Expurgo">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-3 pr-10">
+        <div class="w-7 h-7 flex-shrink-0 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div class="min-w-0">
+          <h3 class="text-sm font-bold text-slate-800">Cenários de Expurgo</h3>
+          <p class="text-[11px] text-slate-400 truncate">Total de expurgos: <span id="p8020-exp-total" class="font-semibold text-slate-600">--</span> incidentes em N2</p>
+        </div>
+      </div>
+      <div id="p8020-expurgos" class="chart-google flex-1" style="min-height:210px">
+        <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+      </div>
+    </div>
+
+    <!-- Total de Massivas (fixo). N1 e N2 têm comentário próprio, além do card inteiro -->
+    <div id="p8020-card-massivas" class="min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('p8020_massivas')" data-comentario="80x20 › Total de Massivas">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-3 pr-10">
+        <div class="w-7 h-7 flex-shrink-0 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M13 10V3L4 14h7v7l9-11h-7z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div class="min-w-0">
+          <h3 class="text-sm font-bold text-slate-800">Total de Massivas</h3>
+          <p class="text-[11px] text-slate-400 truncate">Chamados com 2 ou mais incidentes filhos ligados a eles</p>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3 flex-1">
+        <div class="rounded-xl bg-slate-50 border border-slate-100 p-3 text-center flex flex-col justify-center" data-comentario="80x20 › Total de Massivas › N1">
+          <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">N1</p>
+          <p class="text-2xl font-black text-indigo-700 font-mono mt-0.5" id="p8020-mass-n1-qtd">--</p>
+          <p class="text-[10px] text-slate-400">massivas</p>
+          <p class="text-base font-bold text-slate-700 font-mono mt-1.5" id="p8020-mass-n1-rel">--</p>
+          <p class="text-[10px] text-slate-400 leading-tight">incidentes relacionados</p>
+        </div>
+        <div class="rounded-xl bg-slate-50 border border-slate-100 p-3 text-center flex flex-col justify-center" data-comentario="80x20 › Total de Massivas › N2">
+          <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">N2</p>
+          <p class="text-2xl font-black text-sky-700 font-mono mt-0.5" id="p8020-mass-n2-qtd">--</p>
+          <p class="text-[10px] text-slate-400">massivas</p>
+          <p class="text-base font-bold text-slate-700 font-mono mt-1.5" id="p8020-mass-n2-rel">--</p>
+          <p class="text-[10px] text-slate-400 leading-tight">incidentes relacionados</p>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+</div>

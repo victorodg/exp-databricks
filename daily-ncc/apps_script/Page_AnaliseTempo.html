@@ -1,0 +1,152 @@
+<div class="space-y-6">
+
+  <!-- ANÁLISE DE TEMPO — planilha Análise de tempos, aba ABA_ANALISE_TEMPO (Config.js; o nome muda todo mês).
+       Todos os tempos são a MEDIANA do tempo entre a resposta de acionamento e o marco zero.
+       Células: ver obterDadosAnaliseTempo (Código.js). O aviso abaixo some quando os dados chegam. -->
+  <section id="at-aviso" class="rounded-2xl border border-dashed border-violet-300 bg-violet-50/60 p-4 flex items-start gap-3">
+    <div class="w-8 h-8 flex-shrink-0 rounded-xl bg-violet-100 text-violet-600 flex items-center justify-center">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+    </div>
+    <div>
+      <p class="text-sm font-bold text-violet-900">Carregando dados</p>
+      <p class="text-[11px] text-violet-700/80 mt-0.5">Lendo a planilha Análise de tempos. Se continuar assim, confira o nome da aba do mês em ABA_ANALISE_TEMPO (Config.js).</p>
+    </div>
+  </section>
+
+  <!-- CARDS: mediana geral (C15) e por severidade (G3, G4, G5) -->
+  <section class="grade-auto cards-escuros" style="--min:200px">
+
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('tempo_geral')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Mediana Geral</h3>
+      <span class="text-5xl font-black text-indigo-600 font-mono tracking-tighter leading-none whitespace-nowrap" id="at-mediana-geral">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Resposta de acionamento → marco zero</p>
+    </div>
+
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('tempo_sev0')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Mediana SEV 0</h3>
+      <span class="text-5xl font-black text-indigo-600 font-mono tracking-tighter leading-none whitespace-nowrap" id="at-mediana-sev0">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Resposta de acionamento → marco zero</p>
+    </div>
+
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('tempo_sev1')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Mediana SEV 1</h3>
+      <span class="text-5xl font-black text-indigo-600 font-mono tracking-tighter leading-none whitespace-nowrap" id="at-mediana-sev1">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Resposta de acionamento → marco zero</p>
+    </div>
+
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('tempo_sev3')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Mediana SEV 3</h3>
+      <span class="text-5xl font-black text-indigo-600 font-mono tracking-tighter leading-none whitespace-nowrap" id="at-mediana-sev3">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Resposta de acionamento → marco zero</p>
+    </div>
+
+  </section>
+
+  <!-- GRÁFICOS: INCIDENTES POR SEVERIDADE + MEDIANA POR TURNO -->
+  <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Incidentes por Severidade (J3:J5) — pizza igual à Origem dos Incidentes -->
+    <div class="lg:col-span-5 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('tempo_contagem')">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+        <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">Incidentes por Severidade</h3>
+          <p class="text-[11px] text-slate-400">Quantidade de incidentes analisados · Total: <span id="at-contagem-total" class="font-semibold text-slate-600">--</span></p>
+        </div>
+      </div>
+      <div id="at-grafico-contagem" class="chart-google" style="height:280px;min-height:280px">
+        <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+      </div>
+      <div class="pt-3 mt-2 border-t border-slate-100 space-y-2">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] font-bold text-slate-800">
+          <span class="inline-flex items-center"><span class="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-blue-600 via-rose-500 to-amber-400 mr-1.5"></span>Cada cor — uma severidade (SEV 0, SEV 1 ou SEV 3)</span>
+        </div>
+        <p class="text-[13px] font-medium text-slate-700 leading-relaxed">
+          Cada <strong class="font-bold text-slate-900">fatia</strong> é uma <strong class="font-bold text-slate-900">severidade</strong>; o tamanho e o percentual mostram a participação no total
+          de incidentes analisados. Passe o mouse para ver a quantidade.
+        </p>
+      </div>
+    </div>
+
+    <!-- Mediana por Turno (M3:M6) — colunas -->
+    <div class="lg:col-span-7 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('tempo_turnos')">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+        <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">Mediana por Turno</h3>
+          <p class="text-[11px] text-slate-400">Tempo entre a resposta de acionamento e o marco zero</p>
+        </div>
+      </div>
+      <div id="at-grafico-turnos" class="chart-google" style="height:280px;min-height:280px">
+        <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+      </div>
+      <div class="pt-3 mt-2 border-t border-slate-100 space-y-2">
+        <p class="text-[13px] font-medium text-slate-700 leading-relaxed">
+          Cada <strong class="font-bold text-slate-900">coluna</strong> é um <strong class="font-bold text-slate-900">turno</strong>: o tempo em cima é a mediana do turno
+          e a altura é proporcional ao maior tempo. Coluna mais alta = turno que demora mais.
+        </p>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- GRÁFICOS: MEDIANA POR SEVERIDADE — NEGÓCIO (K24:K26) e TECNOLOGIA (L24:L26) -->
+  <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <div class="lg:col-span-6 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('tempo_negocio')">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+        <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">Mediana por Severidade — Negócio</h3>
+          <p class="text-[11px] text-slate-400">Incidentes de origem Negócio</p>
+        </div>
+      </div>
+      <div id="at-grafico-negocio" class="chart-google" style="height:260px;min-height:260px">
+        <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+      </div>
+      <div class="pt-3 mt-2 border-t border-slate-100 space-y-2">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] font-bold text-slate-800">
+          <span class="inline-flex items-center"><span class="w-2.5 h-2.5 rounded-sm bg-[#3730a3] mr-1.5"></span>SEV 0</span>
+          <span class="inline-flex items-center"><span class="w-2.5 h-2.5 rounded-sm bg-[#0284c7] mr-1.5"></span>SEV 1</span>
+          <span class="inline-flex items-center"><span class="w-2.5 h-2.5 rounded-sm bg-[#6366f1] mr-1.5"></span>SEV 3</span>
+        </div>
+        <p class="text-[13px] font-medium text-slate-700 leading-relaxed">
+          Cada <strong class="font-bold text-slate-900">coluna</strong> é uma severidade: o tempo em cima é a mediana e a altura é proporcional ao maior tempo.
+        </p>
+      </div>
+    </div>
+
+    <div class="lg:col-span-6 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('tempo_tecnologia')">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+        <div class="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">Mediana por Severidade — Tecnologia</h3>
+          <p class="text-[11px] text-slate-400">Incidentes de origem Tecnologia</p>
+        </div>
+      </div>
+      <div id="at-grafico-tecnologia" class="chart-google" style="height:260px;min-height:260px">
+        <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+      </div>
+      <div class="pt-3 mt-2 border-t border-slate-100 space-y-2">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] font-bold text-slate-800">
+          <span class="inline-flex items-center"><span class="w-2.5 h-2.5 rounded-sm bg-[#3730a3] mr-1.5"></span>SEV 0</span>
+          <span class="inline-flex items-center"><span class="w-2.5 h-2.5 rounded-sm bg-[#0284c7] mr-1.5"></span>SEV 1</span>
+          <span class="inline-flex items-center"><span class="w-2.5 h-2.5 rounded-sm bg-[#6366f1] mr-1.5"></span>SEV 3</span>
+        </div>
+        <p class="text-[13px] font-medium text-slate-700 leading-relaxed">
+          Cada <strong class="font-bold text-slate-900">coluna</strong> é uma severidade: o tempo em cima é a mediana e a altura é proporcional ao maior tempo.
+        </p>
+      </div>
+    </div>
+
+  </section>
+
+</div>

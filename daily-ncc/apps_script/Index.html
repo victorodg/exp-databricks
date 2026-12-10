@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Daily NCC</title>
+  <!-- Tailwind (todo o visual do painel). Algumas redes/extensões bloqueiam cdn.tailwindcss.com:
+       se falhar, tenta um 2º CDN (jsDelivr); se os dois falharem, o aviso "painel sem estilo" aparece (ver abaixo). -->
+  <script>
+    window.__tailwindFalhou = false;
+    function __tailwindReserva() {
+      if (window.__tailwindReservaPedida) return; window.__tailwindReservaPedida = true;
+      console.warn("[Painel] cdn.tailwindcss.com não carregou — tentando o CDN reserva (jsDelivr)");
+      var s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11/dist/index.global.js";
+      s.onerror = function () { window.__tailwindFalhou = true; };
+      document.head.appendChild(s);
+    }
+  </script>
+  <script src="https://cdn.tailwindcss.com?plugins=forms" onerror="__tailwindReserva()"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    // Só configura se o Tailwind principal carregou (sem ele, "tailwind" não existe e isto dava erro)
+    if (window.tailwind) {
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+              mono: ['"JetBrains Mono"', 'monospace']
+            }
+          }
+        }
+      };
+    } else {
+      __tailwindReserva(); // carregou "vazio" ou foi bloqueado sem disparar onerror
+    }
+  </script>
+  <script src="https://www.gstatic.com/charts/loader.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+  <?!= include('CSS'); ?>
+</head>
+<body class="bg-[#F1F5F9] text-slate-800 font-sans antialiased flex h-screen overflow-hidden">
+
+  <!-- AVISO "PAINEL SEM ESTILO": estilo escrito aqui mesmo (não depende do Tailwind, que é justamente o que falhou).
+       Aparece só se nenhum dos dois CDNs do Tailwind carregar — ver verificarEstiloPainel no fim do JS.html. -->
+  <div id="avisoSemEstilo" style="display:none;position:fixed;top:0;left:0;right:0;z-index:9999;background:#fef3c7;color:#78350f;border-bottom:2px solid #f59e0b;padding:14px 18px;font:14px/1.5 Arial,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.15)">
+    <strong style="font-size:15px">⚠ O painel abriu sem o visual.</strong><br>
+    Seu navegador ou a rede bloqueou um arquivo de estilo (<code>cdn.tailwindcss.com</code>). Tente nesta ordem:
+    <b>1)</b> recarregar com <b>Ctrl+F5</b>;
+    <b>2)</b> desativar o bloqueador de anúncios/extensões de privacidade (uBlock, AdBlock, Brave Shields, Firefox em modo "Estrito") <b>para script.google.com</b>;
+    <b>3)</b> abrir em outro navegador (Chrome ou Edge) ou fora da VPN.
+    Se continuar, avise a equipe NCC com um print desta mensagem.
+  </div>
+
+  <!-- SPLASH SCREEN -->
+  <div id="splashScreen" class="fixed inset-0 z-[200] bg-[#091124] flex flex-col items-center justify-center gap-6 transition-all duration-700">
+    <div class="flex items-center space-x-3">
+      <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-cyan-400 flex items-center justify-center shadow-lg text-white font-extrabold text-2xl">N</div>
+      <div>
+        <div class="flex items-baseline space-x-2">
+          <span class="text-xs uppercase font-light tracking-widest text-blue-400">Daily</span>
+          <span class="text-3xl font-bold tracking-tight text-white">NCC</span>
+        </div>
+        <p class="text-xs font-medium text-slate-400 tracking-wide">Centro de Operações</p>
+      </div>
+    </div>
+    <div class="w-56 h-1 bg-white/10 rounded-full overflow-hidden">
+      <div class="h-full rounded-full bg-gradient-to-r from-blue-500 to-cyan-400 animate-[splashSlide_1.1s_ease-in-out_infinite]"></div>
+    </div>
+    <p class="text-xs text-slate-400 tracking-wide">Sincronizando dados da operação...</p>
+  </div>
+  <!-- Garantia: a abertura sai em no máximo 8 s, mesmo se o script do painel (JS.html) der erro -->
+  <script>setTimeout(function () { var s = document.getElementById("splashScreen"); if (s) s.style.display = "none"; }, 8000);</script>
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar" class="w-64 bg-[#091124] text-slate-300 flex-shrink-0 flex flex-col justify-between border-r border-slate-800/80 shadow-2xl z-40 transition-all duration-300 fixed inset-y-0 left-0 lg:relative">
+    <div>
+      <!-- Brand -->
+      <div class="sidebar-brand px-6 pt-6 pb-5 border-b border-slate-800/60">
+        <div class="flex items-center space-x-2.5">
+          <div class="w-9 h-9 flex-shrink-0 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/30 text-white font-extrabold text-lg">N</div>
+          <div class="rotulo-nav min-w-0">
+            <div class="flex items-baseline space-x-1.5">
+              <span class="text-xs uppercase font-light tracking-widest text-blue-400">Daily</span>
+              <span class="text-xl font-bold tracking-tight text-white">NCC</span>
+            </div>
+            <p class="text-[11px] font-medium text-slate-400 tracking-wide">Centro de Operações</p>
+          </div>
+        </div>
+        <!-- Recolher / expandir (só em telas grandes) -->
+        <button id="btnRecolherSidebar" onclick="alternarRecolherSidebar()" title="Recolher menu" class="hidden lg:flex mt-4 w-full items-center justify-center gap-2 px-2 py-1.5 rounded-lg text-[11px] font-medium text-slate-400 hover:text-white hover:bg-slate-800/60 border border-slate-800 transition-all">
+          <svg class="icone-recolher w-4 h-4 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M11 19l-7-7 7-7m8 14l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+          <span class="rotulo-nav">Recolher menu</span>
+        </button>
+      </div>
+
+      <!-- Nav -->
+      <nav class="px-3 py-4 space-y-1">
+        <button id="nav-resultados" onclick="mudarPagina('resultados')" class="nav-btn active group flex items-center w-full px-3.5 py-2.5 text-xs font-medium rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition-all" data-target="resultados">
+          <svg class="w-4 h-4 mr-3 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+          <span class="rotulo-nav">Resultados Gerais</span>
+        </button>
+
+        <button id="nav-incidentes" onclick="mudarPagina('incidentes')" class="nav-btn group flex items-center w-full px-3.5 py-2.5 text-xs font-medium rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition-all" data-target="incidentes">
+          <svg class="w-4 h-4 mr-3 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+          <span class="rotulo-nav">Incidentes Críticos e SEV 3</span>
+        </button>
+
+        <button id="nav-ecabs" onclick="mudarPagina('ecabs')" class="nav-btn group flex items-center w-full px-3.5 py-2.5 text-xs font-medium rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition-all" data-target="ecabs">
+          <svg class="w-4 h-4 mr-3 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+          <span class="rotulo-nav">ECABs</span>
+        </button>
+
+        <button id="nav-analisetempo" onclick="mudarPagina('analisetempo')" class="nav-btn group flex items-center w-full px-3.5 py-2.5 text-xs font-medium rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition-all" data-target="analisetempo">
+          <svg class="w-4 h-4 mr-3 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+          <span class="rotulo-nav">Análise de Tempo</span>
+        </button>
+
+        <button id="nav-priorizacoes" onclick="mudarPagina('priorizacoes')" class="nav-btn group flex items-center w-full px-3.5 py-2.5 text-xs font-medium rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition-all" data-target="priorizacoes">
+          <svg class="w-4 h-4 mr-3 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 15l7-7 7 7M5 21l7-7 7 7M5 9l7-7 7 7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+          <span class="rotulo-nav">Priorizações</span>
+        </button>
+
+        <button id="nav-requisicoes" onclick="mudarPagina('requisicoes')" class="nav-btn group flex items-center w-full px-3.5 py-2.5 text-xs font-medium rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition-all" data-target="requisicoes">
+          <svg class="w-4 h-4 mr-3 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+          <span class="rotulo-nav">Requisições</span>
+        </button>
+
+        <button id="nav-changes" onclick="mudarPagina('changes')" class="nav-btn group flex items-center w-full px-3.5 py-2.5 text-xs font-medium rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition-all" data-target="changes">
+          <svg class="w-4 h-4 mr-3 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+          <span class="rotulo-nav">Changes</span>
+        </button>
+
+        <button id="nav-respostarresolucoes" onclick="mudarPagina('respostarresolucoes')" class="nav-btn group flex items-center w-full px-3.5 py-2.5 text-xs font-medium rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition-all" data-target="respostarresolucoes">
+          <svg class="w-4 h-4 mr-3 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+          <span class="rotulo-nav">Resposta e Resoluções</span>
+        </button>
+
+        <button id="nav-p8020" onclick="mudarPagina('p8020')" class="nav-btn group flex items-center w-full px-3.5 py-2.5 text-xs font-medium rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition-all" data-target="p8020">
+          <svg class="w-4 h-4 mr-3 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 20V10m5 10V4m5 16v-6m5 6v-3M3 20h18" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+          <span class="rotulo-nav">80x20</span>
+        </button>
+
+        <button id="nav-alertas" onclick="mudarPagina('alertas')" class="nav-btn group flex items-center w-full px-3.5 py-2.5 text-xs font-medium rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition-all" data-target="alertas">
+          <svg class="w-4 h-4 mr-3 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+          <span class="rotulo-nav">Gestão de Alertas</span>
+        </button>
+
+        <!-- C-SAT por último no menu (pedido do usuário em 09/11/2026) -->
+        <button id="nav-csat" onclick="mudarPagina('csat')" class="nav-btn group flex items-center w-full px-3.5 py-2.5 text-xs font-medium rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition-all" data-target="csat">
+          <svg class="w-4 h-4 mr-3 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+          <span class="rotulo-nav">C-SAT</span>
+        </button>
+
+        <div class="rotulo-nav pt-4 pb-1 px-3">
+          <p class="text-[10px] font-bold tracking-wider text-slate-500 uppercase">Configurações</p>
+        </div>
+
+        <div class="linha-tema flex items-center justify-between px-3.5 py-2 text-xs font-medium rounded-xl text-slate-300 hover:bg-slate-800/40" title="Modo Escuro">
+          <div class="rotulo-nav flex items-center">
+            <svg class="w-4 h-4 mr-3 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+            Modo Escuro
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" class="sr-only peer" onchange="alternarTema(this)">
+            <div class="w-9 h-5 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+          </label>
+        </div>
+      </nav>
+    </div>
+
+    <!-- Footer Sidebar -->
+    <div class="p-4 border-t border-slate-800/80 bg-slate-950/40">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center space-x-2">
+          <div class="w-6 h-6 flex-shrink-0 rounded bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-[10px] font-bold text-white">N</div>
+          <div class="rotulo-nav">
+            <p class="text-xs font-bold text-slate-200">NCC</p>
+            <p class="text-[10px] text-slate-400 leading-tight">Tecnologia a favor da operação</p>
+          </div>
+        </div>
+        <span class="rotulo-nav text-[10px] font-mono text-slate-500 bg-slate-800/80 px-1.5 py-0.5 rounded border border-slate-700">v2.0</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- OVERLAY MOBILE -->
+  <div id="sidebarOverlay" class="fixed inset-0 bg-black/50 z-30 hidden lg:hidden" onclick="toggleSidebar()"></div>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 flex flex-col min-w-0 w-full h-screen overflow-y-auto overflow-x-hidden">
+
+    <!-- TOPBAR -->
+    <header class="bg-white border-b border-slate-200/80 sticky top-0 z-30 px-4 sm:px-6 py-3.5 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center space-x-3 min-w-0">
+          <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+          </button>
+          <div class="hidden sm:flex w-10 h-10 flex-shrink-0 rounded-xl bg-blue-50 border border-blue-100 items-center justify-center text-blue-600 shadow-sm">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+          </div>
+          <div class="min-w-0">
+            <h1 id="tituloPagina" class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight truncate">Resultados Gerais</h1>
+            <p id="subtituloPagina" class="text-xs text-slate-500 font-medium truncate">Visão completa da operação e principais indicadores</p>
+            <!-- Time responsável pela página (JS.html → TIMES_PAGINA); some quando a página não tem time -->
+            <p id="timePagina" class="text-[11px] text-slate-400 font-medium truncate" style="display:none"></p>
+          </div>
+        </div>
+
+        <div class="acoes-topo flex flex-wrap items-center gap-2.5">
+          <!-- Filtro de mês: só os meses com dados (Config.js → FONTES_POR_MES). Seleção múltipla desde 25/11/2026:
+               marque um ou mais meses e clique em Aplicar; "só este" escolhe um mês só e já aplica.
+               Vários meses = soma dos meses, como o antigo "Todos os dados" (Meses.js). Trocar recarrega todo o
+               painel (JS.html → trocarMesPainel). A lista é montada por montarFiltrosMes. -->
+          <div class="relative" id="filtroMesWrap" title="Escolha um ou mais meses — todos os dados do painel mudam junto">
+            <button id="filtroMes" type="button" onclick="alternarFiltroMes(event)" aria-haspopup="true" aria-expanded="false" aria-label="Meses"
+                    class="inline-flex items-center gap-2 pl-2.5 pr-2.5 py-2 bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-600 text-xs font-semibold rounded-lg transition-all focus:outline-none focus:ring-2 focus:ring-blue-100">
+              <svg class="w-3.5 h-3.5 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="2" stroke-width="2"/><path d="M16 2.5v4M8 2.5v4M3 10h18" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+              <span id="filtroMesRotulo" class="max-w-[260px] truncate"></span>
+              <svg class="w-3 h-3 text-slate-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+            </button>
+            <div id="filtroMesPainel" class="hidden absolute left-0 mt-2 w-72 bg-white border border-slate-200 rounded-xl shadow-2xl z-50 p-3">
+              <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Meses</p>
+              <p class="text-[11px] text-slate-400 mb-2">Com mais de um mês, os números são a soma dos meses marcados.</p>
+              <div id="filtroMesLista" class="space-y-0.5 max-h-72 overflow-auto"></div>
+              <p id="filtroMesAviso" class="hidden text-[11px] font-semibold text-rose-600 mt-2">Marque pelo menos um mês.</p>
+              <div class="flex items-center justify-between gap-2 pt-3 mt-2 border-t border-slate-100">
+                <div class="flex items-center gap-3">
+                  <button type="button" onclick="marcarMesesFiltro(true)" class="text-[11px] font-semibold text-blue-600 hover:text-blue-800">Marcar todos</button>
+                  <button type="button" onclick="marcarMesesFiltro(false)" class="text-[11px] font-semibold text-slate-400 hover:text-slate-600">Limpar</button>
+                </div>
+                <button type="button" onclick="aplicarFiltroMes()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Aplicar</button>
+              </div>
+            </div>
+          </div>
+          <!-- Dia / Semana / Mês (25/11/2026): agrupa os gráficos "por Dia" de todas as páginas, só no navegador
+               (JS.html → diasNaGranularidade / trocarGranularidade). "Mês" só com mais de um mês escolhido. -->
+          <div id="granularidadeWrap" class="inline-flex items-center p-1 bg-slate-100 rounded-lg" role="group" aria-label="Agrupar os gráficos diários por">
+            <button type="button" data-gran="dia" onclick="trocarGranularidade('dia')" title="Gráficos com um ponto por dia" class="px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm">Dia</button>
+            <button type="button" data-gran="semana" onclick="trocarGranularidade('semana')" title="Soma de cada semana, de domingo a sábado" class="px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all text-slate-500 hover:text-slate-800">Semana</button>
+            <button type="button" data-gran="mes" onclick="trocarGranularidade('mes')" title="Soma de cada mês (escolha mais de um mês no filtro)" class="px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all text-slate-500 hover:text-slate-800">Mês</button>
+          </div>
+          <div class="hidden sm:block h-8 w-px bg-slate-200"></div>
+          <!-- Modo Apresentação (internamente "modo TV"): tela cheia, sem menu, navegação por setas (monitor do NOC) -->
+          <button id="btnModoTv" onclick="ativarModoTv()" title="Modo Apresentação — tela cheia para monitores e reuniões" class="inline-flex items-center px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg shadow-sm transition-all">
+            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="2.5" y="6.5" width="19" height="13" rx="2" stroke-width="2"/><path d="M8 2.5l4 4 4-4M7 22h10" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+            Modo Apresentação
+          </button>
+          <!-- Ajuda: menu com FAQ e guia de primeiro acesso -->
+          <div class="relative" id="menuAjudaWrap">
+            <button id="btnAjuda" onclick="alternarMenuAjuda(event)" class="inline-flex items-center px-3 py-2 bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-600 text-xs font-semibold rounded-lg transition-all">
+              <svg class="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3m.08 4h.01" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+              Ajuda
+              <svg class="w-3 h-3 ml-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+            </button>
+            <div id="menuAjuda" class="hidden absolute right-0 mt-2 w-72 bg-white border border-slate-200 rounded-xl shadow-2xl z-50 p-1.5">
+              <button onclick="fecharMenuAjuda(); abrirModalFaq()" class="w-full flex items-start gap-3 text-left px-3 py-2.5 rounded-lg hover:bg-slate-50 transition-colors">
+                <span class="w-8 h-8 flex-shrink-0 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+                </span>
+                <span>
+                  <span class="block text-xs font-bold text-slate-800">FAQ</span>
+                  <span class="block text-[11px] text-slate-500">Dúvidas sobre SLA, MTTR, dados e indicadores</span>
+                </span>
+              </button>
+              <button onclick="fecharMenuAjuda(); iniciarGuia()" class="w-full flex items-start gap-3 text-left px-3 py-2.5 rounded-lg hover:bg-slate-50 transition-colors">
+                <span class="w-8 h-8 flex-shrink-0 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+                </span>
+                <span>
+                  <span class="block text-xs font-bold text-slate-800">Primeiro acesso — Guia</span>
+                  <span class="block text-[11px] text-slate-500">Tour página por página pelos gráficos e dados</span>
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- CONTEÚDO DAS PÁGINAS -->
+    <div class="p-4 sm:p-6 max-w-[1600px] w-full min-w-0 mx-auto">
+
+      <section id="page-resultados" class="page-section active">
+        <?!= include('Page_ResultadosGerais'); ?>
+      </section>
+
+      <!-- Incidentes Críticos e SEV 3 na mesma página, com seletor de visão igual ao Com/Sem massivas do 80x20.
+           Cada botão chama mudarPagina('incidentes' | 'sev3'): o título, o modo TV e a "próxima página" seguem a visão. -->
+      <section id="page-incidentes" class="page-section">
+        <section class="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <div>
+            <h2 class="text-sm font-bold text-slate-800">Incidentes — <span id="inc-visao-rotulo">Críticos (SEV 0 e SEV 1)</span></h2>
+            <p class="text-[11px] text-slate-400">Daily › IC + SEV 3</p>
+          </div>
+          <div class="inline-flex items-center p-1 bg-slate-100 border border-slate-200 rounded-lg">
+            <button data-visao-inc="criticos" onclick="mudarPagina('incidentes')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm">Incidentes Críticos</button>
+            <button data-visao-inc="sev3" onclick="mudarPagina('sev3')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition-all text-slate-500 hover:text-slate-800">SEV 3</button>
+          </div>
+        </section>
+        <div id="visao-inc-criticos">
+          <?!= include('Page_IncidentesCriticos'); ?>
+          <div data-historico="incidentes" style="display:none"></div>
+        </div>
+        <div id="visao-inc-sev3" style="display:none">
+          <?!= include('Page_SEV3'); ?>
+          <div data-historico="sev3" style="display:none"></div>
+        </div>
+      </section>
+
+      <section id="page-alertas" class="page-section">
+        <?!= include('Page_Alertas'); ?>
+        <div data-historico="alertas" style="display:none"></div>
+      </section>
+
+      <section id="page-ecabs" class="page-section">
+        <?!= include('Page_ECABs'); ?>
+        <div data-historico="ecabs" style="display:none"></div>
+      </section>
+
+      <section id="page-requisicoes" class="page-section">
+        <?!= include('Page_Requisicoes'); ?>
+        <div data-historico="requisicoes" style="display:none"></div>
+      </section>
+
+      <section id="page-changes" class="page-section">
+        <?!= include('Page_Changes'); ?>
+        <div data-historico="changes" style="display:none"></div>
+      </section>
+
+      <section id="page-respostarresolucoes" class="page-section">
+        <?!= include('Page_RespostaResolucoes'); ?>
+        <div data-historico="respostarresolucoes" style="display:none"></div>
+      </section>
+
+      <section id="page-p8020" class="page-section">
+        <?!= include('Page_80x20'); ?>
+        <div data-historico="p8020" style="display:none"></div>
+      </section>
+
+      <section id="page-analisetempo" class="page-section">
+        <?!= include('Page_AnaliseTempo'); ?>
+        <div data-historico="analisetempo" style="display:none"></div>
+      </section>
+
+      <section id="page-priorizacoes" class="page-section">
+        <?!= include('Page_Priorizacoes'); ?>
+        <div data-historico="priorizacoes" style="display:none"></div>
+      </section>
+
+      <section id="page-csat" class="page-section">
+        <?!= include('Page_Csat'); ?>
+        <div data-historico="csat" style="display:none"></div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- MODAL DETALHES -->
+  <div id="modal-detalhes" class="hidden fixed inset-0 z-[200] bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-6 max-w-6xl w-full max-h-[85vh] flex flex-col shadow-2xl">
+      <div class="flex justify-between items-start gap-4 mb-3">
+        <div class="min-w-0">
+          <button id="modal-voltar" type="button" onclick="voltarModal()" class="link-modal mb-1" style="display:none">← Voltar</button>
+          <h3 id="modal-titulo" class="text-base font-bold text-slate-900">Detalhamento</h3>
+          <p id="modal-subtitulo" class="text-[11px] text-slate-400 mt-0.5"></p>
+          <!-- Aparece quando algum filtro de coluna da tabela está ativo (JS.html → limparFiltrosModal) -->
+          <button id="modal-limpar-filtros" type="button" onclick="limparFiltrosModal()" class="link-modal mt-1" style="display:none">Limpar filtros</button>
+        </div>
+        <button type="button" onclick="exportarModal()" class="link-modal whitespace-nowrap ml-auto" title="Baixa a tabela (com os filtros) em CSV, que abre no Excel">⬇ Exportar</button>
+        <button onclick="fecharModal()" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500 text-xl leading-none">×</button>
+      </div>
+      <div class="flex flex-col md:flex-row gap-4 flex-1 min-h-0">
+        <!-- "Veja de outras formas": gráficos montados na hora com as linhas do modal (JS.html → visoesDoModal).
+             No celular vira uma fileira de botões em cima da tabela. -->
+        <aside id="modal-visoes" class="md:w-48 flex-shrink-0 flex flex-col min-h-0" style="display:none">
+          <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Veja de outras formas</p>
+          <div id="modal-visoes-botoes" class="flex md:flex-col gap-2 overflow-x-auto md:overflow-x-visible md:overflow-y-auto pb-1"></div>
+        </aside>
+        <div class="flex-1 min-w-0 flex flex-col min-h-0">
+          <div id="modal-area-tabela" class="overflow-auto rounded-xl border border-slate-200 flex-1 min-h-0">
+            <table class="tabela-dados w-full text-xs">
+              <thead class="sticky top-0"><tr id="modal-cabecalho-tabela"></tr></thead>
+              <tbody id="modal-body-tabela"></tbody>
+            </table>
+          </div>
+          <div id="modal-area-grafico" class="rounded-xl border border-slate-200 flex-1 min-h-0 flex-col p-4 overflow-auto" style="display:none">
+            <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+              <div class="min-w-0">
+                <p id="modal-grafico-titulo" class="text-sm font-bold text-slate-800"></p>
+                <p id="modal-grafico-resumo" class="text-xs font-medium text-slate-600 mt-0.5"></p>
+              </div>
+              <button type="button" onclick="mostrarVisaoModal(-1)" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 whitespace-nowrap">← Voltar para a tabela</button>
+            </div>
+            <div id="modal-grafico" class="w-full" style="height:360px"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL FAQ -->
+  <div id="modal-faq" class="hidden fixed inset-0 z-[200] bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-6 max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl">
+      <div class="flex justify-between items-start gap-4 mb-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">FAQ — Daily NCC</h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">Clique em uma pergunta para ver a resposta</p>
+        </div>
+        <button onclick="fecharModalFaq()" class="text-slate-500 hover:text-slate-700 text-xl leading-none">×</button>
+      </div>
+      <input id="faq-busca" type="search" placeholder="Buscar dúvida (ex.: SLA, MTTR, retroativo)..." oninput="filtrarFaq()" class="mb-3 w-full rounded-lg border-slate-200 text-xs focus:border-blue-500 focus:ring-blue-500">
+      <div id="faq-lista" class="overflow-auto flex-1 min-h-0 space-y-2 pr-1">
+
+        <details class="faq-item">
+          <summary>Como é calculado o SLA de SEV 0 e SEV 1?</summary>
+          <p>É o tempo entre a <strong>Definição do INC</strong> (coluna G) e o <strong>Envio do 1º Comunicado</strong> (coluna H) da aba IC + SEV 3 da planilha Daily do mês. Até <strong>30 minutos</strong> = dentro da meta; acima de 30 minutos = <strong>violado</strong>. Retroativo (coluna J) ou Expurgado (coluna K) = dentro da meta. O percentual é: incidentes dentro ÷ total de SEV 0 e SEV 1 do mês. Ele aparece no card <strong>SLA SEV 0 e 1</strong> da página Incidentes Críticos.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>E o SLA do SEV 3?</summary>
+          <p>Usa <strong>a mesma regra</strong> do SEV 0/1, com os SEV 3 do Registro de INC: 1º comunicado em até 30 minutos após a definição do impacto, e retroativo conta como dentro. Fica no card <strong>SLA SEV 3</strong> da página SEV 3.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>O que significam as cores dos percentuais?</summary>
+          <p><span class="text-emerald-600 font-semibold">Verde</span> = na meta, <span class="text-amber-500 font-semibold">âmbar</span> = perto da meta, <span class="text-rose-600 font-semibold">vermelho</span> = abaixo. Cada indicador tem a sua meta: <strong>99%</strong> no SLA de SEV 0 e 1 (abaixo disso, vermelho direto); <strong>90%</strong> no SLA de SEV 3, nas prioridades P1–P5 e na Assertividade; <strong>98%</strong> nas Requisições; <strong>80%</strong> na retenção N1 do 80x20.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>O que é um incidente retroativo? Ele conta como violado?</summary>
+          <p>É o incidente marcado como <strong>retroativo</strong> no Registro de INC. Ele <strong>sempre conta como dentro da meta</strong> do SLA, mesmo que o tempo até o comunicado passe de 30 minutos. Só é violado o incidente <strong>não retroativo</strong> com mais de 30 minutos.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>O que é o MTTR e por que ele não tem meta?</summary>
+          <p>MTTR (<em>Mean Time To Restore</em>) é o <strong>tempo médio de restauração</strong>: do horário de <strong>definição do INC</strong> (coluna H) até o <strong>horário do ambiente normalizado</strong> (coluna BA). É apenas uma <strong>média de tempo</strong> para acompanhamento — não entra no cálculo de meta nem de violado. Os cards mostram o MTTR geral, por Tecnologia, por Negócio e dos SEV 0.</p>
+        </details>
+
+
+        <details class="faq-item">
+          <summary>Qual a diferença entre SEV 0, SEV 1 e SEV 3?</summary>
+          <p><strong>SEV 0</strong> é a severidade máxima e <strong>SEV 1</strong> é alta prioridade — juntos formam os <strong>Incidentes Críticos</strong>, que entram no SLA de comunicação. O <strong>SEV 3</strong> tem menor impacto e é acompanhado em página própria (SLA, volume por dia e origem).</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>O que é o "Total de Interações" do banner?</summary>
+          <p>É a soma dos 5 cards de Resultados Gerais: <strong>Incidentes Críticos + SEV 3 + Alertas + Requisições + Changes</strong>. Ele só aparece depois que os 5 números carregam.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>O que mostram o card Mediana Geral e os gráficos de baixo de Resultados Gerais?</summary>
+          <p>O card <strong>Mediana Geral</strong> é a mediana do tempo entre a resposta de acionamento e o marco zero (planilha Análise de tempos, célula C15), com as medianas de SEV 0, SEV 1 e SEV 3 embaixo. A <strong>Mediana por Severidade — Tecnologia</strong> é a mesma da página Análise de Tempo. O <strong>80x20 — Total N1 e N2</strong> mostra duas colunas, <strong>com massivas</strong> e <strong>sem massivas</strong>, cada uma dividida em N1 e N2 (os mesmos totais da página 80x20, nas duas visões).</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Como são contadas as semanas nas barrinhas dos cards?</summary>
+          <p>Cada barrinha é uma semana <strong>de domingo a sábado</strong>, recortada ao mês (a primeira e a última podem ter menos dias). A semana em andamento aparece mais clara, como <strong>parcial</strong>, até o último dia dela no mês.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Como é calculada a Assertividade da Gestão de Alertas?</summary>
+          <p><strong>Total de Gestão ÷ Total de Alertas</strong>, da aba Gestão de Alertas da planilha Daily: soma da coluna <strong>D</strong> (Quantidade de Gestão) dividida pela soma da coluna <strong>C</strong> (Quantidade de Alertas), só nas linhas de dia (a linha de total fica de fora).</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>De onde vêm Dia x Noite, Promovidos a IC e War Room x Ação Técnica?</summary>
+          <p>Planilha <strong>Registro de Gestão de Alertas</strong>, só com os alertas do mês escolhido no filtro (pela col. H, Horário Real de Início do Alerta). A divisão <strong>Dia x Noite</strong> do gráfico Alertas por Dia (col. M, aplicada na proporção de cada dia sobre os alertas da Daily) e <strong>War Room x Ação Técnica</strong> (col. Y x col. W) somam a Quantidade de Problems (col. F) da aba Alertas Consolidado, a mesma conta da aba Resumo de Indicadores. <strong>Promovidos a IC</strong> (SEV 0, 1 e 3) conta as linhas da aba Alertas Gerais. A planilha guarda todos os meses juntos, por isso o painel não usa os totais prontos do Resumo de Indicadores.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>O que é o 80x20?</summary>
+          <p>Mostra quanto dos chamados da Torre Técnica foi <strong>resolvido em N1</strong> sem escalar para o N2. A meta é <strong>≥ 80%</strong> de retenção N1 (N1 ÷ total). O botão <strong>Com massivas / Sem massivas</strong> troca a visão: sem massivas, os chamados ligados a falhas gerais (massivas) ficam de fora.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>80x20: o que são massivas e expurgos?</summary>
+          <p><strong>Massiva</strong> é um chamado com incidentes filhos ligados a ele (uma falha que gerou vários chamados); o painel mostra quantas massivas houve em N1 e em N2 e quantos incidentes estão relacionados. Esse card só aparece na visão <strong>Com massivas</strong>. <strong>Expurgos</strong> são chamados N2 desconsiderados do indicador por regra de negócio (ex.: Dallas, duplicados), com o total por motivo.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Como deixo um comentário num gráfico?</summary>
+          <p>Por enquanto, na página <strong>80x20</strong>: passe o mouse sobre um card ou gráfico e clique no <strong>balão</strong> no canto superior direito. Escreva e clique em <strong>Comentar</strong> (ou Ctrl+Enter). O comentário fica salvo com o <strong>seu nome</strong>, a <strong>data</strong> e o <strong>quadro</strong> comentado, e todos que abrem o painel veem. Quadros com comentário ganham um <strong>triângulo no canto</strong>, como no Excel. Nos <strong>seus</strong> comentários aparecem <strong>Editar</strong> e <strong>Apagar</strong> — só quem escreveu pode alterar. Os comentários são <strong>separados por visão</strong>: o que é comentado em <strong>Sem massivas</strong> só aparece em Sem massivas, e o de <strong>Com massivas</strong> só em Com massivas. Para comentar é preciso ter permissão de edição na planilha de comentários.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>O que mostra a página Análise de Tempo?</summary>
+          <p>A <strong>mediana do tempo</strong> entre a resposta de acionamento e o marco zero: geral, por severidade, por turno e por severidade em Negócio e Tecnologia, além da quantidade de incidentes analisados. Os dados vêm da planilha <strong>Análise de tempos</strong>; a aba muda todo mês (ex.: "Análise Out26 acionamento").</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>O que significa "Ofensor Change"?</summary>
+          <p>É a quantidade de incidentes críticos cuja causa foi uma <strong>change</strong> (mudança no ambiente). Clique no card para ver quais foram.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Changes: o que são Total, EX e F?</summary>
+          <p><strong>Total</strong> é o "Total geral" da aba CALCULOS SM. <strong>EX (Expurgos)</strong> são as linhas da aba EXPURGO SM com o número da change na coluna A — changes desconsideradas do indicador. <strong>F (Falhas)</strong> são as changes com <strong>"Violado?" = SIM</strong> na BASE SMs (coluna O). O gráfico de ofertas mostra o <strong>Top 5</strong> ofertas de serviço com mais changes.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Como é o SLA das Requisições?</summary>
+          <p>É o total <strong>dentro do SLA ÷ total de requisições</strong> da aba CÁLCULOS REQ, com meta de <strong>98%</strong>. As tabelas que abrem ao clicar vêm da aba BASE REQUISIÇÕES (um RITM por linha), já filtradas pelo card clicado.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>O que são os ECABs?</summary>
+          <p>ECAB é o comitê de <strong>mudanças emergenciais</strong> (<em>Emergency Change Advisory Board</em>). O painel separa os ECABs do mês por tipo: <strong>Correção</strong> (para corrigir um problema) e <strong>Melhoria</strong> (evolução do ambiente).</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>O que mostram os SLAs de Resposta e de Resolução por prioridade?</summary>
+          <p>Na página <strong>Resposta e Resoluções</strong>, cada círculo mostra o percentual de incidentes <strong>respondidos</strong> ou <strong>resolvidos</strong> dentro do prazo em cada prioridade (P1 a P5). A meta é <strong>≥ 90%</strong>. "Sem ocorrências" indica que não houve incidentes naquela prioridade.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>De onde vêm os dados e quando são atualizados?</summary>
+          <p>Das <strong>planilhas Google</strong> da operação: Daily NCC, Registro de INC, Requisições/Changes/80x20, Registro e Base de Gestão de Alertas e Análise de tempos. O painel <strong>abre com a última foto</strong> calculada (atualizada a cada 5 minutos, das 6h às 22h) e, em seguida, busca os dados ao vivo. O horário aparece em <strong>"Sincronização"</strong> no banner de Resultados Gerais; o botão <strong>Atualizar</strong> busca tudo de novo na hora.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Qual período o painel mostra? Como funciona o filtro de mês?</summary>
+          <p>Ao abrir, o painel mostra o <strong>mês atual</strong> (ex.: em novembro, mostra novembro até ontem). No filtro do topo aparecem só os meses que têm dados. Marque <strong>um ou mais meses</strong> e clique em <strong>Aplicar</strong> (ou em <strong>só este</strong>, ao lado de um mês, para ver só ele): <strong>todos os números mudam juntos</strong>, inclusive o Total de Interações. Com mais de um mês, os números são a <strong>soma dos meses marcados</strong>; nos quadros de tempo (medianas) aparece a média das medianas de cada mês, ponderada pela quantidade de incidentes. Para abrir o painel já num período, acrescente <strong>?mes=2026-10,2026-11</strong> ao link. O mês escolhido aparece no banner "Saúde da Operação" e em "Sincronização".</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Como vejo a lista de registros por trás de um número?</summary>
+          <p><strong>Clique no card ou no gráfico</strong>: abre uma tabela com os registros que formam aquele número. Só aparecem as colunas <strong>preenchidas</strong> e ligadas ao número clicado. Embaixo do nome de cada coluna há um <strong>filtro</strong>: uma lista com os valores da coluna (e quantos registros têm cada um) ou, quando há muitos valores diferentes, uma busca "contém...". Os filtros se somam, a contagem no topo mostra "x de y registro(s)" e os gráficos de "Veja de outras formas" usam só as linhas filtradas. "Limpar filtros" volta para a tabela inteira.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Um card mostra "--" ou um gráfico está vazio. O que fazer?</summary>
+          <p>"--" significa que os dados <strong>ainda estão carregando</strong> — aguarde a Sincronização ficar verde. Se aparecer <strong>"Erro"</strong> ou um aviso no topo da página, a planilha de origem não pôde ser lida (sem acesso, aba renomeada ou sem registros no mês) — o aviso diz qual. Recarregue a página e, se persistir, avise a equipe NCC.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Como recolher o menu ou ativar o modo escuro?</summary>
+          <p>No menu da esquerda, use <strong>"Recolher menu"</strong> para deixar só os ícones (a escolha fica salva no navegador). Em <strong>Configurações → Modo Escuro</strong>, ligue a chave para o tema escuro.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Como deixar o painel num monitor/TV da operação?</summary>
+          <p>Clique em <strong>Modo Apresentação</strong> no topo da página (ou abra o link do painel com <strong>?modo=tv</strong> no final). O menu some, o painel ocupa a tela toda e os dados são atualizados sozinhos a cada <strong>5 minutos</strong>. Quem troca de página é você: clique nas <strong>setas grandes nas laterais</strong> ou nos controles da parte de baixo (◀ ▶ página, ▲ ▼ rolar, tela cheia, sair), ou use o teclado: <strong>← →</strong> trocam de página, <strong>↑ ↓</strong> sobem e descem a página e <strong>Esc</strong> sai do Modo Apresentação. Os filtros de Mês e Ano também ficam na barra de baixo. Se a tela cheia não abrir sozinha, aperte <strong>F11</strong>.</p>
+        </details>
+
+        <p id="faq-vazio" class="hidden text-center text-xs text-slate-400 py-6">Nenhuma pergunta encontrada para essa busca.</p>
+      </div>
+      <div class="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between gap-3 text-[11px] text-slate-400">
+        <span>Ficou alguma dúvida? Faça o tour completo.</span>
+        <button onclick="fecharModalFaq(); iniciarGuia()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold">Abrir guia</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL AJUDA CONTEXTUAL -->
+  <div id="modal-ajuda-contextual" class="hidden fixed inset-0 z-[200] bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl">
+      <div class="flex justify-between mb-3">
+        <h3 class="text-sm font-bold text-slate-900">Informação</h3>
+        <button onclick="fecharAjudaContextual()" class="text-slate-500 hover:text-slate-700 text-xl leading-none">×</button>
+      </div>
+      <p id="texto-ajuda-contextual" class="text-sm text-slate-500 leading-relaxed"></p>
+    </div>
+  </div>
+
+  <!-- MODAL WELCOME -->
+  <div id="modal-welcome" class="hidden fixed inset-0 z-[200] bg-slate-900/70 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-8 max-w-sm w-full text-center shadow-2xl">
+      <div class="text-4xl mb-3">📊</div>
+      <h2 class="text-xl font-bold text-slate-900 mb-2">Daily NCC</h2>
+      <p class="text-sm text-slate-500 leading-relaxed mb-6">Dashboard de monitoramento diário da operação. Use o menu lateral para navegar.</p>
+      <button onclick="fecharBemVindo()" class="bg-slate-900 text-white px-6 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-800 transition-all">Começar</button>
+    </div>
+  </div>
+
+  <!-- GUIA DE PRIMEIRO ACESSO: fundo embaçado com um recorte sobre o item explicado -->
+  <div id="guia-overlay" hidden></div>
+  <div id="guia-destaque" hidden></div>
+  <div id="guia-cartao" hidden class="bg-white rounded-2xl shadow-2xl border border-slate-200 p-5">
+    <div class="flex items-center justify-between mb-2">
+      <span id="guia-pagina" class="text-[10px] font-bold uppercase tracking-widest text-blue-600"></span>
+      <span id="guia-contador" class="text-[10px] font-mono text-slate-400"></span>
+    </div>
+    <div class="h-1 bg-slate-100 rounded-full overflow-hidden mb-4">
+      <div id="guia-progresso" class="h-full bg-gradient-to-r from-blue-600 to-cyan-400 rounded-full transition-all duration-300" style="width:0"></div>
+    </div>
+    <h3 id="guia-titulo" class="text-base font-bold text-slate-900"></h3>
+    <div id="guia-texto" class="text-xs text-slate-600 leading-relaxed mt-1.5 space-y-1.5"></div>
+    <div class="flex items-center justify-between mt-5 gap-2">
+      <button onclick="fecharGuia()" class="text-[11px] font-semibold text-slate-400 hover:text-slate-600">Pular guia</button>
+      <div class="flex gap-2">
+        <button id="guia-voltar" onclick="voltarPassoGuia()" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold">← Voltar</button>
+        <button id="guia-proximo" onclick="proximoPassoGuia()" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Próximo →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODO TV: setas grandes nas laterais (página anterior/próxima) + controles flutuantes (somem com o mouse parado) -->
+  <button id="tv-seta-anterior" hidden onclick="tvAnterior()" title="Página anterior (←)" class="tv-seta tv-seta-esquerda">
+    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"/></svg>
+  </button>
+  <button id="tv-seta-proxima" hidden onclick="tvProxima()" title="Próxima página (→)" class="tv-seta tv-seta-direita">
+    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"/></svg>
+  </button>
+  <div id="tv-controles" hidden>
+    <div class="flex items-center gap-2 pr-3 mr-1 border-r border-white/15">
+      <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="2.5" y="6.5" width="19" height="13" rx="2" stroke-width="2"/><path d="M8 2.5l4 4 4-4M7 22h10" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+      <div class="leading-tight">
+        <p id="tv-pagina" class="text-xs font-bold text-white"></p>
+        <p id="tv-proxima" class="text-[10px] text-slate-400"></p>
+      </div>
+    </div>
+    <!-- Filtro de mês do Modo Apresentação: o mesmo do topo (trocar um troca o outro) -->
+    <div class="flex items-center gap-1.5 pr-3 mr-1 border-r border-white/15" title="Escolha o mês — todos os dados do painel mudam junto">
+      <div class="relative">
+        <select id="tvFiltroMes" aria-label="Mês" onchange="trocarMesPainel(this.value)" class="tv-select"></select>
+        <svg class="w-3 h-3 absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+      </div>
+    </div>
+    <button onclick="tvAnterior()" title="Página anterior (←)" class="tv-botao">◀</button>
+    <button onclick="tvProxima()" title="Próxima página (→)" class="tv-botao">▶</button>
+    <button onclick="tvRolar(-1)" title="Subir a página (↑)" class="tv-botao">▲</button>
+    <button onclick="tvRolar(1)" title="Descer a página (↓)" class="tv-botao">▼</button>
+    <button onclick="tvTelaCheia()" title="Tela cheia" class="tv-botao">⛶</button>
+    <button onclick="sairModoTv()" title="Sair do Modo Apresentação (Esc)" class="tv-botao tv-botao-sair">Sair</button>
+  </div>
+
+  <!-- MODO APRESENTAÇÃO: tela final de agradecimento. Só aparece ao avançar (→ / ▶) DEPOIS da última página
+       (tvProxima em JS.html); fora do Modo Apresentação nunca aparece. ← volta para a última página. -->
+  <div id="tv-agradecimento" hidden role="dialog" aria-label="Fim da apresentação">
+    <div class="tv-agr-conteudo">
+      <p class="tv-agr-marca">Daily NCC</p>
+      <h1 class="tv-agr-titulo">Obrigado!</h1>
+      <div class="tv-agr-linha"></div>
+      <p id="tv-agr-periodo" class="tv-agr-sub"></p>
+      <p class="tv-agr-sub2">Dúvidas e comentários são bem-vindos.</p>
+      <div class="tv-agr-acoes">
+        <button onclick="tvAnterior()" title="Voltar à última página (←)" class="tv-botao">◀ Última página</button>
+        <button onclick="tvRecomecar()" title="Voltar à primeira página" class="tv-botao">↺ Recomeçar</button>
+        <button onclick="sairModoTv()" title="Sair do Modo Apresentação (Esc)" class="tv-botao tv-botao-sair">Sair</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toastContainer" class="fixed bottom-6 right-6 z-[300] flex flex-col gap-2"></div>
+
+  <!-- Dados pré-calculados pelo gatilho (Cache.js); null quando não há cache válido -->
+  <!-- Filtro de mês e Modo TV num bloco próprio: se o cache abaixo falhar, o filtro continua funcionando -->
+  <script>var MODO_TV_INICIAL = <?!= modoTv ? "true" : "false" ?>;
+          var MES_INICIAL = <?!= mesInicialJson ?>;   // mês atual (Config.js → mesPadrao_)
+          var OPCOES_MES = <?!= opcoesMesJson ?>;    // meses do filtro + "Todos os dados"
+  </script>
+  <!-- ATENÇÃO (25/11/2026): o Apps Script tira os comentários "//" dos scripts ao servir a página. Com o fechamento da tag script na
+       mesma linha do comentário, ele ia junto e este bloco quebrava: MODO_TV_INICIAL, MES_INICIAL, OPCOES_MES e o cache
+       (PAINEL_CACHE_INICIAL) não existiam no navegador — o painel abria sempre 100% ao vivo e ?mes= / ?modo=tv não funcionavam.
+       Nunca feche a tag script na mesma linha de um comentário "//". -->
+  <script>var PAINEL_CACHE_INICIAL = <?!= painelCacheJson ?>;</script>
+  <?!= include('JS'); ?>
+  <?!= include('DetalhamentoTela'); ?> <!-- Detalhamento de Incidentes (aprovado em 17/11/2026) -->
+    <?!= include('Presenca'); ?>
+
+
+</body>
+</html>

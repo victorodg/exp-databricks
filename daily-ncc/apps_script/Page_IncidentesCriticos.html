@@ -1,0 +1,160 @@
+<div class="space-y-6">
+
+  <!-- CARDS KPI PRINCIPAIS -->
+  <section class="grade-auto cards-escuros" style="--min:170px">
+
+    <!-- SLA de comunicação SEV 0 e 1 (saiu do banner de Resultados Gerais).
+         O % é um div (não span) para a cor da meta não ser sobrescrita pelo branco dos .cards-escuros -->
+    <div class="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('sla')" title="Ver detalhamento do SLA">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">SLA SEV 0 e 1</h3>
+      <div class="text-6xl font-black font-mono tracking-tighter leading-none whitespace-nowrap" id="inc-sla-pct">--</div>
+      <p class="text-[11px] text-slate-400 mt-2">Dentro: <span id="inc-sla-dentro">--</span> | Fora: <span id="inc-sla-fora">--</span></p>
+    </div>
+
+    <!-- Total Crítico -->
+    <div class="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('criticos')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Total Crítico</h3>
+      <span class="text-7xl font-black text-rose-600 font-mono tracking-tighter leading-none" id="inc-total-criticos">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">SEV 0 + SEV 1</p>
+    </div>
+
+    <!-- Total SEV 0 -->
+    <div class="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('sev0')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Total SEV 0</h3>
+      <span class="text-7xl font-black text-indigo-700 font-mono tracking-tighter leading-none" id="inc-total-sev0">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Máxima prioridade</p>
+    </div>
+
+    <!-- Total SEV 1 -->
+    <div class="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('sev1')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Total SEV 1</h3>
+      <span class="text-7xl font-black text-blue-600 font-mono tracking-tighter leading-none" id="inc-total-sev1">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Alta prioridade</p>
+    </div>
+
+    <!-- Retroativo -->
+    <div class="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('retroativo')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Retroativo</h3>
+      <span class="text-7xl font-black text-amber-500 font-mono tracking-tighter leading-none" id="inc-retroativo">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Fora do período</p>
+    </div>
+
+    <!-- Ofensor Change -->
+    <div class="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('ofensor')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Ofensor Change</h3>
+      <span class="text-7xl font-black text-orange-500 font-mono tracking-tighter leading-none" id="inc-ofensor">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Causado por Change</p>
+    </div>
+
+    <!-- Mediana do tempo SEV 0 / SEV 1 (Análise de tempos, células G3 e G4) -->
+    <div class="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('tempo_sev0')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Mediana SEV 0</h3>
+      <span class="text-4xl font-black text-indigo-600 font-mono tracking-tighter leading-none whitespace-nowrap" id="inc-mediana-sev0">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Acionamento → marco zero</p>
+    </div>
+
+    <div class="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('tempo_sev1')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Mediana SEV 1</h3>
+      <span class="text-4xl font-black text-indigo-600 font-mono tracking-tighter leading-none whitespace-nowrap" id="inc-mediana-sev1">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Acionamento → marco zero</p>
+    </div>
+
+  </section>
+
+  <!-- CARDS MTTR -->
+  <section>
+    <div class="flex items-center space-x-2 mb-3">
+      <div class="w-1 h-5 rounded-full bg-purple-500"></div>
+      <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wider">MTTR — Mean Time To Restore</h2>
+    </div>
+    <div class="grade-auto cards-claros" style="--min:200px">
+
+      <!-- MTTR Geral -->
+      <div class="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('mttr_geral')">
+        <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">MTTR Geral</h3>
+        <span class="text-5xl font-black text-purple-600 font-mono tracking-tighter leading-none" id="mttr-geral">--</span>
+        <p class="text-[11px] text-slate-400 mt-2">tempo médio (horas e minutos)</p>
+      </div>
+
+      <!-- MTTR Tecnologia -->
+      <div class="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('mttr_tecnologia')">
+        <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">MTTR Tecnologia</h3>
+        <span class="text-5xl font-black text-violet-600 font-mono tracking-tighter leading-none" id="mttr-tecnologia">--</span>
+        <p class="text-[11px] text-slate-400 mt-2">tempo médio (horas e minutos)</p>
+      </div>
+
+      <!-- MTTR Negócio -->
+      <div class="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('mttr_negocio')">
+        <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">MTTR Negócio</h3>
+        <span class="text-5xl font-black text-fuchsia-600 font-mono tracking-tighter leading-none" id="mttr-negocio">--</span>
+        <p class="text-[11px] text-slate-400 mt-2">tempo médio (horas e minutos)</p>
+      </div>
+
+      <!-- MTTR SEV 0 -->
+      <div class="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('mttr_sev0')">
+        <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">MTTR SEV 0</h3>
+        <span class="text-5xl font-black text-indigo-600 font-mono tracking-tighter leading-none" id="mttr-sev0">--</span>
+        <p class="text-[11px] text-slate-400 mt-2">tempo médio (horas e minutos)</p>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- GRÁFICOS -->
+  <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- SEV 0 e SEV 1 por dia -->
+    <div class="lg:col-span-8 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('criticos')">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+        <div class="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M7 12l3-3 3 3 4-4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">SEV 0 e SEV 1 por Dia</h3>
+          <p class="text-[11px] text-slate-400">Evolução diária de incidentes críticos</p>
+        </div>
+      </div>
+      <div id="inc-grafico-diario" class="chart-google" style="height:280px;min-height:280px">
+        <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+      </div>
+      <div class="pt-3 mt-2 border-t border-slate-100 space-y-2">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] font-bold text-slate-800">
+          <span class="inline-flex items-center"><span class="w-2.5 h-2.5 rounded-sm bg-[#3730a3] mr-1.5"></span>SEV 0 — severidade máxima</span>
+          <span class="inline-flex items-center"><span class="w-2.5 h-2.5 rounded-sm bg-[#0284c7] mr-1.5"></span>SEV 1 — alta prioridade</span>
+        </div>
+        <p class="text-[13px] font-medium text-slate-700 leading-relaxed">
+          Cada par de <strong class="font-bold text-slate-900">colunas</strong> corresponde a um <strong class="font-bold text-slate-900">dia do mês</strong> (eixo horizontal).
+          A altura é a quantidade de incidentes daquela severidade registrados no dia; dias sem incidente aparecem zerados.
+          Passe o mouse sobre uma coluna para ver o valor.
+        </p>
+      </div>
+    </div>
+
+    <!-- Origem dos Incidentes -->
+    <div class="lg:col-span-4 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('criticos')">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+        <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">Origem dos Incidentes</h3>
+          <p class="text-[11px] text-slate-400">Distribuição por canal</p>
+        </div>
+      </div>
+      <div id="inc-grafico-origem" class="chart-google" style="height:280px;min-height:280px">
+        <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+      </div>
+      <div class="pt-3 mt-2 border-t border-slate-100 space-y-2">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] font-bold text-slate-800">
+          <span class="inline-flex items-center"><span class="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-blue-600 via-rose-500 to-amber-400 mr-1.5"></span>Cada cor — um canal de origem</span>
+        </div>
+        <p class="text-[13px] font-medium text-slate-700 leading-relaxed">
+          Cada <strong class="font-bold text-slate-900">fatia</strong> é um <strong class="font-bold text-slate-900">canal</strong> por onde os SEV 0 e SEV 1 foram identificados;
+          o tamanho e o percentual mostram a participação no total. Passe o mouse para ver a quantidade.
+        </p>
+      </div>
+    </div>
+
+  </section>
+
+</div>

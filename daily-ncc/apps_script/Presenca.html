@@ -1,0 +1,32 @@
+<!-- =====================================================================
+     AUTOMAÇÕES NCC — PRESENÇA (usuários ao vivo)
+     Cole este bloco no Index.html do PAINEL (ex.: Daily NCC), logo antes de </body>.
+     A cada 60 s a página avisa a central "estou aberta". Aba em segundo plano não conta.
+     Não pede permissão nova ao usuário (é só um <script> que chama a URL /exec da central).
+     ===================================================================== -->
+<script>
+(function () {
+  var URL_CENTRAL = "https://script.google.com/a/macros/natura.net/s/AKfycbxTlV6ItybDD8LFjOy5T7oOEPM0lEQ7ypKWP1xssN1Q2zEAUDzKS-98cGMmUwvQsxXc/exec"; // Implantar › Gerenciar implantações › URL do app da web
+  var APP = "daily-ncc";                                // = coluna A (ID) da aba Catalogo
+  var INTERVALO_MS = 60000;
+
+  var sid;
+  try {
+    sid = localStorage.getItem("presencaNccSid");
+    if (!sid) { sid = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("presencaNccSid", sid); }
+  } catch (e) { sid = "s" + Math.random().toString(36).slice(2); }
+
+  window.__presencaNcc = function () {};
+  function sinal() {
+    if (document.hidden || URL_CENTRAL.indexOf("https://") !== 0) return;
+    var s = document.createElement("script");
+    s.src = URL_CENTRAL + "?acao=presenca&app=" + encodeURIComponent(APP) + "&sid=" + encodeURIComponent(sid) + "&cb=__presencaNcc&t=" + Date.now();
+    s.onload = s.onerror = function () { s.remove(); };
+    document.head.appendChild(s);
+  }
+  // 1º aviso só depois que a página terminou de abrir: o script da central não pode atrasar a abertura do painel
+  if (document.readyState === "complete") sinal(); else window.addEventListener("load", function () { setTimeout(sinal, 2000); });
+  setInterval(sinal, INTERVALO_MS);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) sinal(); });
+})();
+</script>

@@ -1,0 +1,94 @@
+<div class="space-y-6">
+
+  <!-- PRIORIZAÇÕES — planilha ID_PLANILHA_PRIORIZACOES, aba "Registro" (Config.js). Leitura: obterDadosPriorizacoes
+       (Priorizacoes.js). 1 linha com a col. A preenchida = 1 priorização; mês do filtro pela data da col. B. -->
+
+  <!-- CARDS -->
+  <section class="grade-auto cards-escuros" style="--min:220px">
+
+    <!-- Total de Priorizações: linhas com a col. A preenchida e data (col. B) no mês -->
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('priorizacoes')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Total de Priorizações</h3>
+      <span class="text-7xl font-black text-indigo-600 font-mono tracking-tighter leading-none whitespace-nowrap" id="prior-total">--</span>
+      <p class="text-[11px] text-slate-400 mt-2" id="prior-periodo">Período: --</p>
+    </div>
+
+    <!-- Serviços distintos (col. R) -->
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModalNaVisao('priorizacoes', 'Por serviço')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Serviços Priorizados</h3>
+      <span class="text-7xl font-black text-indigo-600 font-mono tracking-tighter leading-none whitespace-nowrap" id="prior-servicos">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Serviços diferentes no período</p>
+    </div>
+
+    <!-- Grupos resolvedores distintos (col. H) -->
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModalNaVisao('priorizacoes', 'Por grupo')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Grupos Resolvedores</h3>
+      <span class="text-7xl font-black text-indigo-600 font-mono tracking-tighter leading-none whitespace-nowrap" id="prior-grupos">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Grupos diferentes no período</p>
+    </div>
+
+  </section>
+
+  <!-- GRÁFICOS: POR PAÍS + TOP 5 SERVIÇOS + TOP 5 GRUPO RESOLVEDOR -->
+  <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Priorização por País (col. C — Abrangência): colunas no estilo do ECAB por Tipo -->
+    <div class="lg:col-span-4 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModalNaVisao('priorizacoes', 'Por país')">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+        <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">Priorização por País</h3>
+          <p class="text-[11px] text-slate-400">Abrangência (coluna C)</p>
+        </div>
+      </div>
+      <div id="prior-grafico-pais" class="chart-google" style="height:260px;min-height:260px">
+        <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+      </div>
+      <div class="pt-3 mt-2 border-t border-slate-100">
+        <p class="text-[13px] font-medium text-slate-700 leading-relaxed">Cada <strong class="font-bold text-slate-900">coluna</strong> é um país: o número em cima é a quantidade de priorizações e embaixo fica o % do total.</p>
+      </div>
+    </div>
+
+    <!-- Top 5 Serviços (col. R) -->
+    <div class="lg:col-span-4 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModalNaVisao('priorizacoes', 'Por serviço')">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+        <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">Top 5 — Serviços</h3>
+          <p class="text-[11px] text-slate-400">Serviços com mais priorizações (coluna R)</p>
+        </div>
+      </div>
+      <div id="prior-grafico-servicos" class="chart-google" style="height:260px;min-height:260px">
+        <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+      </div>
+      <div class="pt-3 mt-2 border-t border-slate-100">
+        <p class="text-[13px] font-medium text-slate-700 leading-relaxed">Cada <strong class="font-bold text-slate-900">barra</strong> é um serviço; o comprimento e o número ao lado são a quantidade de priorizações dele.</p>
+      </div>
+    </div>
+
+    <!-- Top 5 Grupo Resolvedor (col. H) -->
+    <div class="lg:col-span-4 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModalNaVisao('priorizacoes', 'Por grupo')">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+        <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">Top 5 — Grupo Resolvedor</h3>
+          <p class="text-[11px] text-slate-400">Grupos com mais priorizações (coluna H)</p>
+        </div>
+      </div>
+      <div id="prior-grafico-grupos" class="chart-google" style="height:260px;min-height:260px">
+        <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+      </div>
+      <div class="pt-3 mt-2 border-t border-slate-100">
+        <p class="text-[13px] font-medium text-slate-700 leading-relaxed">Cada <strong class="font-bold text-slate-900">barra</strong> é um grupo resolvedor; o comprimento e o número ao lado são a quantidade de priorizações dele.</p>
+      </div>
+    </div>
+
+  </section>
+
+</div>

@@ -1,0 +1,126 @@
+<div class="space-y-6">
+
+  <!-- CARDS KPI -->
+  <section class="grade-auto cards-escuros" style="--min:220px">
+
+    <!-- Total -->
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Total de ECABs</h3>
+      <span class="text-7xl font-black text-emerald-600 font-mono tracking-tighter leading-none" id="ecab-total">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Registros na aba ECABs</p>
+    </div>
+
+    <!-- Correção -->
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Correção</h3>
+      <span class="text-7xl font-black text-indigo-800 font-mono tracking-tighter leading-none" id="ecab-correcao">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">ECABs do tipo correção</p>
+    </div>
+
+    <!-- Melhoria -->
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Melhoria</h3>
+      <span class="text-7xl font-black text-indigo-500 font-mono tracking-tighter leading-none" id="ecab-melhoria">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">ECABs do tipo melhoria</p>
+    </div>
+
+  </section>
+
+  <!-- GRÁFICO -->
+  <section class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('ecabs')">
+    <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+      <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+      </div>
+      <div>
+        <h3 class="text-sm font-bold text-slate-800">ECAB por Tipo</h3>
+        <p class="text-[11px] text-slate-400">Correção vs. Melhoria</p>
+      </div>
+    </div>
+    <div id="grafico-ecab-detalhamento" class="chart-google" style="height:320px">
+      <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+    </div>
+    <div class="pt-3 mt-2 border-t border-slate-100 space-y-2">
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] font-bold text-slate-800">
+        <span class="inline-flex items-center"><span class="w-3 h-3 rounded-sm bg-[#3730a3] mr-1.5"></span>Correção — ECABs para corrigir um problema</span>
+        <span class="inline-flex items-center"><span class="w-3 h-3 rounded-sm bg-[#4f46e5] mr-1.5"></span>Melhoria — ECABs para evoluir o ambiente</span>
+      </div>
+      <p class="text-[13px] font-medium text-slate-700 leading-relaxed">
+        Cada <strong class="font-bold text-slate-900">coluna</strong> é um <strong class="font-bold text-slate-900">tipo de ECAB</strong> do mês: o número em cima é a quantidade, a altura é proporcional ao maior tipo e embaixo fica o % do total.
+        Clique no gráfico para ver a lista completa; a tabela abaixo também lista cada ECAB.
+      </p>
+    </div>
+  </section>
+
+  <!-- ECABs POR OFERTA DE SERVIÇO (04/12/2026 · Código.js → _ofertasEcab_: coluna "Oferta" da aba ECABs, senão a BASE SMs pelo nº da change) -->
+  <section class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('ecabs')">
+    <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+      <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 6h16M4 10h10M4 14h13M4 18h7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+      </div>
+      <div>
+        <h3 class="text-sm font-bold text-slate-800">ECABs por Oferta de Serviço</h3>
+        <p class="text-[11px] text-slate-400">Quantas ECABs do período tocaram cada oferta · <span id="ecab-ofertas-fonte"></span></p>
+      </div>
+    </div>
+    <div id="grafico-ecab-ofertas" class="chart-google" style="height:260px;min-height:200px">
+      <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+    </div>
+    <div class="pt-3 mt-2 border-t border-slate-100 space-y-2">
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] font-bold text-slate-800">
+        <span class="inline-flex items-center"><span class="w-3 h-3 rounded-sm bg-[#047857] mr-1.5"></span>ECABs da oferta</span>
+        <span class="inline-flex items-center"><span class="w-3 h-3 rounded-sm bg-[#cbd5e1] mr-1.5"></span>Sem oferta</span>
+      </div>
+      <p class="text-[13px] font-medium text-slate-700 leading-relaxed">
+        Cada <strong class="font-bold text-slate-900">barra</strong> é uma <strong class="font-bold text-slate-900">oferta de serviço</strong>; o número ao lado é a quantidade de ECABs dela.
+        A oferta vem da coluna <strong class="font-bold text-slate-900">"Oferta de Serviço"</strong> da aba ECABs da Daily. Quando a coluna não existe ou está vazia, o painel procura o nº da change na BASE SMs (que só tem as changes da Torre Técnica); sem achar, a ECAB entra em "Sem oferta".
+      </p>
+    </div>
+  </section>
+
+  <!-- ECABs POR DIA (Código.js → _ecabPorDia_: coluna de data da tabela da aba ECABs, tipo na col. D) -->
+  <section class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('ecabs')">
+    <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+      <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+      </div>
+      <div>
+        <h3 class="text-sm font-bold text-slate-800">ECABs por Dia</h3>
+        <p class="text-[11px] text-slate-400">Correção e Melhoria em cada dia do mês · <span id="ecab-diario-coluna"></span></p>
+      </div>
+    </div>
+    <div id="grafico-ecab-diario" class="chart-google" style="height:280px;min-height:280px">
+      <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+    </div>
+    <div class="pt-3 mt-2 border-t border-slate-100 space-y-2">
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] font-bold text-slate-800">
+        <span class="inline-flex items-center"><span class="w-3 h-3 rounded-sm bg-[#3730a3] mr-1.5"></span>Correção</span>
+        <span class="inline-flex items-center"><span class="w-3 h-3 rounded-sm bg-[#4f46e5] mr-1.5"></span>Melhoria</span>
+      </div>
+      <p class="text-[13px] font-medium text-slate-700 leading-relaxed">
+        Cada par de <strong class="font-bold text-slate-900">colunas</strong> é um <strong class="font-bold text-slate-900">dia do mês</strong>: a primeira é Correção e a segunda é Melhoria.
+        Dias sem ECAB aparecem zerados. Passe o mouse para ver a quantidade.
+      </p>
+    </div>
+  </section>
+
+  <!-- TABELA -->
+  <section class="bg-white rounded-2xl border border-slate-200/90 shadow-card overflow-hidden">
+    <div class="flex items-center space-x-2 px-5 py-4 border-b border-slate-100">
+      <div class="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 10h18M3 14h18M10 4v16M14 4v16" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+      </div>
+      <div>
+        <h3 class="text-sm font-bold text-slate-800">Detalhamento dos ECABs</h3>
+        <p class="text-[11px] text-slate-400">Registros completos da aba ECABs</p>
+      </div>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="tabela-dados w-full text-xs">
+        <thead><tr id="ecab-cabecalho-tabela"></tr></thead>
+        <tbody id="ecab-body-tabela"></tbody>
+      </table>
+    </div>
+  </section>
+
+</div>

@@ -1,0 +1,110 @@
+<div class="space-y-6">
+
+  <!-- CARDS (aba Gestão de Alertas, linhas de dia a partir da linha 2, sem a linha de total) -->
+  <section class="grade-auto cards-escuros" style="--min:200px">
+    <!-- Total de Alertas: soma da col. C (Quantidade de Alertas) -->
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('alertas_total')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Total de Alertas</h3>
+      <span class="text-7xl font-black text-cyan-600 font-mono tracking-tighter leading-none whitespace-nowrap" id="gestao-alertas-total">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Quantidade de alertas no período</p>
+    </div>
+    <!-- Total de Gestão: soma da col. D (Quantidade de Gestão) -->
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('alertas_gestao')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Total de Gestão</h3>
+      <span class="text-7xl font-black text-cyan-600 font-mono tracking-tighter leading-none whitespace-nowrap" id="alertas-total-gestao">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Quantidade de gestões no período</p>
+    </div>
+    <!-- Assertividade: soma da col. D (Quantidade de Gestão) ÷ soma da col. C (Quantidade de Alertas).
+         Cor pela meta, como o SLA de Incidentes Críticos; é um div (não span) para o branco dos .cards-escuros não sobrescrever a cor -->
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('alertas_assertividade')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Assertividade</h3>
+      <div class="text-7xl font-black font-mono tracking-tighter leading-none whitespace-nowrap" id="alertas-assertividade">--</div>
+      <p class="text-[11px] text-slate-400 mt-2">Gestão ÷ Alertas: <span id="alertas-assertividade-conta">--</span></p>
+    </div>
+  </section>
+
+  <!-- GRÁFICO ÚNICO "Alertas por Dia" (25/11/2026): substitui a Evolução (linhas Alertas x Gestão, quase sempre uma em
+       cima da outra) e a pizza Gestões por Período (Dia x Noite). JS.html → desenharGraficoEvolucaoAlertas.
+       Altura = alertas do dia (Daily › aba Gestão de Alertas, col. C — o número dos cards). Cor = Dia x Noite do Registro de
+       Gestão de Alertas (Alertas Consolidado, soma da col. F por turno), na proporção daquele dia. Segue Dia / Semana / Mês. -->
+  <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-12 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('alertas')">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+        <div class="w-7 h-7 rounded-lg bg-cyan-50 text-cyan-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div class="min-w-0">
+          <h3 class="text-sm font-bold text-slate-800">Alertas por Dia</h3>
+          <p class="text-[11px] text-slate-400">Alertas recebidos, divididos em Dia x Noite · <span id="alertas-diario-resumo" class="font-semibold text-slate-600">--</span></p>
+        </div>
+      </div>
+      <div id="grafico-evolucao-alertas" class="chart-google" style="height:280px;min-height:280px">
+        <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+      </div>
+      <!-- Legenda, explicação e de onde vem cada total -->
+      <div class="pt-3 mt-2 border-t border-slate-100 space-y-2">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] font-bold text-slate-800">
+          <span class="inline-flex items-center"><span class="w-2.5 h-2.5 rounded-sm bg-[#f59e0b] mr-1.5"></span>Dia</span>
+          <span class="inline-flex items-center"><span class="w-2.5 h-2.5 rounded-sm bg-[#3730a3] mr-1.5"></span>Noite</span>
+          <span id="alertas-legenda-sem-turno" class="inline-flex items-center" style="display:none"><span class="w-2.5 h-2.5 rounded-sm bg-[#94a3b8] mr-1.5"></span>Sem turno no Registro</span>
+        </div>
+        <p class="text-[13px] font-medium text-slate-700 leading-relaxed">
+          Cada <strong class="font-bold text-slate-900">coluna</strong> é um dia (ou semana/mês, pelos botões do topo): a altura é o total de
+          <strong class="font-bold text-slate-900">alertas</strong> e as cores mostram quanto foi de <strong class="font-bold text-slate-900">Dia</strong> e de
+          <strong class="font-bold text-slate-900">Noite</strong>. Passe o mouse para ver a gestão, a assertividade e os alertas sem gestão do dia.
+          <strong class="font-bold text-slate-900">Clique num dia</strong> para abrir o relatório dos alertas.
+        </p>
+        <p class="text-[11px] text-slate-500 leading-relaxed">
+          <strong class="text-slate-600">De onde vem cada total:</strong> Alertas e Gestão (cards e altura das colunas) vêm da planilha Daily, aba Gestão de Alertas.
+          A divisão Dia x Noite vem do Registro de Gestão de Alertas (aba Alertas Consolidado), na proporção de cada dia. Os dois registros
+          nem sempre batem (ex.: 10/11 tem 100 alertas na Daily e 124 no Registro); quando diferem, a caixinha mostra os números do Registro. "Impactos Evitados e Gestões" (abaixo) conta só os alertas do Registro com Sim/Não em
+          War Room e em Intervenção, por isso o total dele é menor.
+        </p>
+      </div>
+    </div>
+
+    <!-- Promovidos a IC — planilha Registro de Gestão de Alertas, aba Alertas Gerais: contagem de LINHAS com
+         SEV 0, SEV 1 e SEV 3 na coluna de severidade (Código.js → obterPromovidosIC_). Mesmo gráfico do Dia x Noite -->
+    <div class="lg:col-span-12 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('alertas_promovidos')">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+        <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">Promovidos a IC</h3>
+          <p class="text-[11px] text-slate-400">Alertas promovidos a incidente por severidade · Total: <span id="alertas-promovidos-total" class="font-semibold text-slate-600">--</span></p>
+        </div>
+      </div>
+      <div id="grafico-alertas-promovidos" class="chart-google" style="height:260px;min-height:260px">
+        <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+      </div>
+      <div class="pt-3 mt-2 border-t border-slate-100 space-y-2">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] font-bold text-slate-800">
+          <span class="inline-flex items-center"><span class="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-blue-600 via-rose-500 to-amber-400 mr-1.5"></span>Cada cor — uma severidade (SEV 0, SEV 1 ou SEV 3)</span>
+        </div>
+        <p class="text-[13px] font-medium text-slate-700 leading-relaxed">
+          Cada <strong class="font-bold text-slate-900">fatia</strong> é uma <strong class="font-bold text-slate-900">severidade</strong> dos alertas promovidos a IC;
+          o tamanho e o percentual mostram a participação no total. Passe o mouse para ver a quantidade.
+        </p>
+      </div>
+    </div>
+
+    <!-- Impactos Evitados e Gestões de Alertas — tabela. Planilha Registro de Gestão de Alertas, aba Resumo de Indicadores:
+         C20 = com War Room e Ação Técnica · C25 = com War Room sem Ação Técnica · C26 = com Ação Técnica sem War Room ·
+         C27 = sem Ação Técnica ou War Room. Montada em JS.html → desenharTabelaWarRoom -->
+    <div class="lg:col-span-12 min-w-0 bg-white rounded-2xl p-6 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('alertas_warroom')">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-5">
+        <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 17v-2m3 2v-4m3 4v-6M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">Impactos Evitados e Gestões de Alertas</h3>
+          <p class="text-[11px] text-slate-400">War Room x Ação Técnica · aba Alertas Consolidado (mês do filtro)</p>
+        </div>
+      </div>
+      <div id="tabela-alertas-warroom" class="text-[13px] font-medium text-slate-700">Carregando...</div>
+    </div>
+
+  </section>
+
+</div>

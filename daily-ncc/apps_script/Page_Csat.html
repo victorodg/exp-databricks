@@ -1,0 +1,123 @@
+<div class="space-y-6">
+
+  <!-- C-SAT — bases Enquete Malasia + BASE MALASIA (cópias convertidas todo dia: CsatBases.js). Leitura: obterDadosCsat (Csat.js).
+       NCC = protocolo na BASE MALASIA sem "Teste NCC" · mês/semana pela data de envio · só a partir de out/2026 ·
+       contagem por protocolo distinto. -->
+
+  <!-- CARDS -->
+  <section class="grade-auto cards-escuros" style="--min:200px">
+
+    <!-- C-SAT = promotores (nota 4 e 5) ÷ respondidas. Cor pela faixa (div: o branco dos cards não sobrescreve) -->
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('csat_respondidas')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">C-SAT</h3>
+      <div class="text-7xl font-black font-mono tracking-tighter leading-none whitespace-nowrap" id="csat-percentual">--</div>
+      <p class="text-[11px] text-slate-400 mt-2">Promotores ÷ respondidas: <span id="csat-conta">--</span></p>
+    </div>
+
+    <!-- Response Rate = respondidas ÷ enviadas -->
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('csat_enviadas')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Response Rate</h3>
+      <span class="text-7xl font-black text-indigo-600 font-mono tracking-tighter leading-none whitespace-nowrap" id="csat-rr">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Respondidas ÷ enviadas</p>
+    </div>
+
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('csat_enviadas')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Enquetes Enviadas</h3>
+      <span class="text-7xl font-black text-indigo-600 font-mono tracking-tighter leading-none whitespace-nowrap" id="csat-enviadas">--</span>
+      <p class="text-[11px] text-slate-400 mt-2" id="csat-periodo">Período: --</p>
+    </div>
+
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('csat_respondidas')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Enquetes Respondidas</h3>
+      <span class="text-7xl font-black text-indigo-600 font-mono tracking-tighter leading-none whitespace-nowrap" id="csat-respondidas">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Com nota de 1 a 5</p>
+    </div>
+
+  </section>
+
+  <!-- GRÁFICOS -->
+  <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Promotor / Neutro / Detrator (no lugar da rosca do print): colunas com quantidade e % das respondidas -->
+    <div class="lg:col-span-5 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('csat_respondidas')">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+        <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">Promotor, Neutro e Detrator</h3>
+          <p class="text-[11px] text-slate-400">Classificação das enquetes respondidas</p>
+        </div>
+      </div>
+      <div id="csat-grafico-classes" class="chart-google" style="height:260px;min-height:260px">
+        <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+      </div>
+      <div class="pt-3 mt-2 border-t border-slate-100 space-y-2">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] font-bold text-slate-800">
+          <span class="inline-flex items-center"><span class="w-3 h-3 rounded-sm bg-[#10b981] mr-1.5"></span>Promotor (4 e 5)</span>
+          <span class="inline-flex items-center"><span class="w-3 h-3 rounded-sm bg-[#f59e0b] mr-1.5"></span>Neutro (3)</span>
+          <span class="inline-flex items-center"><span class="w-3 h-3 rounded-sm bg-[#ef4444] mr-1.5"></span>Detrator (1 e 2)</span>
+        </div>
+        <p class="text-[13px] font-medium text-slate-700 leading-relaxed">Cada <strong class="font-bold text-slate-900">coluna</strong> é uma classificação: o número em cima é a quantidade de enquetes e embaixo fica o % das respondidas.</p>
+      </div>
+    </div>
+
+    <!-- Notas (1 a 5) -->
+    <div class="lg:col-span-7 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('csat_respondidas')">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+        <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">Notas</h3>
+          <p class="text-[11px] text-slate-400">Quantidade de enquetes respondidas por nota (coluna I)</p>
+        </div>
+      </div>
+      <div id="csat-grafico-notas" class="chart-google" style="height:260px;min-height:260px">
+        <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+      </div>
+      <div class="pt-3 mt-2 border-t border-slate-100">
+        <p class="text-[13px] font-medium text-slate-700 leading-relaxed">Cada <strong class="font-bold text-slate-900">barra</strong> é uma nota, de Muito Satisfeito (5) a Muito Insatisfeito (1); o número ao lado é a quantidade de enquetes.</p>
+      </div>
+    </div>
+
+    <!-- Response Rate por semana: Enviadas x Respondidas -->
+    <div class="lg:col-span-7 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('csat_enviadas')">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+        <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">Response Rate por Semana</h3>
+          <p class="text-[11px] text-slate-400">Enquetes enviadas x respondidas (semanas de domingo a sábado)</p>
+        </div>
+      </div>
+      <div id="csat-grafico-semanas" class="chart-google" style="height:260px;min-height:260px">
+        <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+      </div>
+      <div class="pt-3 mt-2 border-t border-slate-100 space-y-2">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] font-bold text-slate-800">
+          <span class="inline-flex items-center"><span class="w-3 h-3 rounded-sm bg-[#3730a3] mr-1.5"></span>Enquetes enviadas</span>
+          <span class="inline-flex items-center"><span class="w-3 h-3 rounded-sm bg-[#a5b4fc] mr-1.5"></span>Enquetes respondidas</span>
+        </div>
+        <p class="text-[13px] font-medium text-slate-700 leading-relaxed">Cada par de <strong class="font-bold text-slate-900">colunas</strong> é uma semana do mês. Passe o mouse para ver o Response Rate e o C-SAT da semana.</p>
+      </div>
+    </div>
+
+    <!-- Comentários por semana (texto gerado dos números) -->
+    <div class="lg:col-span-5 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+        <div class="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">Comentários por Semana</h3>
+          <p class="text-[11px] text-slate-400">C-SAT e Response Rate de cada semana</p>
+        </div>
+      </div>
+      <div id="csat-comentarios" class="text-[13px] font-medium text-slate-700 leading-relaxed">Carregando...</div>
+    </div>
+
+  </section>
+
+</div>

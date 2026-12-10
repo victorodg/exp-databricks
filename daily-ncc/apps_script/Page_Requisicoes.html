@@ -1,0 +1,96 @@
+<div class="space-y-6">
+
+  <!-- CARDS PRINCIPAIS (todos abrem o modal com a tabela) -->
+  <section class="grade-auto cards-escuros" style="--min:220px">
+
+    <!-- Total Dentro — card grande destaque -->
+    <div class="bg-white rounded-2xl p-10 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('requisicoes_dentro')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Dentro do SLA</h3>
+      <span class="text-8xl font-black text-emerald-600 font-mono tracking-tighter leading-none" id="req-dentro">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Atendidas no prazo</p>
+    </div>
+
+    <!-- Total Fora -->
+    <div class="bg-white rounded-2xl p-10 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('requisicoes_fora')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Fora do SLA</h3>
+      <span class="text-8xl font-black text-rose-500 font-mono tracking-tighter leading-none" id="req-fora">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Fora do prazo</p>
+    </div>
+
+    <!-- SLA de Requisições: Dentro ÷ Total (CÁLCULOS REQ C34 ÷ E34), cor pela meta da página (98%).
+         O % é um div (não span) para a cor não ser sobrescrita pelo branco dos .cards-escuros -->
+    <div class="bg-white rounded-2xl p-10 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('requisicoes_sla')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">SLA Requisições</h3>
+      <div class="text-8xl font-black font-mono tracking-tighter leading-none whitespace-nowrap" id="req-sla-pct">--</div>
+      <p class="text-[11px] text-slate-400 mt-2">Dentro: <span id="req-sla-dentro">--</span> de <span id="req-sla-total">--</span> requisições</p>
+    </div>
+
+    <!-- MTTR (veio da Análise Detalhada: calculado chamado a chamado na aba BASE REQUISIÇÕES) -->
+    <div class="bg-white rounded-2xl p-10 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('requisicoes_base')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">MTTR</h3>
+      <span class="text-8xl font-black text-amber-500 font-mono tracking-tighter leading-none whitespace-nowrap" id="reqb-mttr">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Tempo médio de resolução</p>
+    </div>
+
+  </section>
+
+  <!-- GRÁFICO FLUXOS (colunas em HTML, estilo do ECAB por Tipo) -->
+  <section class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('requisicoes_base')">
+    <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+      <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+      </div>
+      <div>
+        <h3 class="text-sm font-bold text-slate-800">Requisições por Fluxo</h3>
+        <p class="text-[11px] text-slate-400">Volume distribuído por tipo de fluxo</p>
+      </div>
+    </div>
+    <div id="grafico-requisicoes-fluxos" class="chart-google" style="height:260px;min-height:260px">
+      <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+    </div>
+    <div class="pt-3 mt-2 border-t border-slate-100 space-y-2">
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] font-bold text-slate-800">
+        <span class="inline-flex items-center"><span class="w-2.5 h-2.5 rounded-sm bg-gradient-to-r from-[#3730a3] to-[#818cf8] mr-1.5"></span>Cada tom de índigo — um tipo de fluxo</span>
+      </div>
+      <p class="text-[13px] font-medium text-slate-700 leading-relaxed">
+        Cada <strong class="font-bold text-slate-900">coluna</strong> é um <strong class="font-bold text-slate-900">tipo de fluxo</strong> de requisição: o número em cima é a quantidade do mês,
+        a altura é proporcional ao maior fluxo e embaixo fica o % do total. Clique para ver as requisições.
+      </p>
+    </div>
+  </section>
+
+  <!-- ================= ANÁLISE DA BASE REQUISIÇÕES (1 linha = 1 RITM) =================
+       O quadro "Análise Detalhada" ficou vazio depois que os cards saíram: o título e o botão
+       Top Solicitantes vieram para o cabeçalho do gráfico Evolução Diária (um quadro só). -->
+  <section class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('requisicoes_base')">
+    <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100 mb-4">
+      <div class="flex items-center space-x-2">
+        <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">Análise Detalhada — Evolução Diária de Abertura</h3>
+          <p class="text-[11px] text-slate-400">Requisições abertas por dia · calculada chamado a chamado a partir da aba <strong class="text-slate-500" id="reqb-aba">BASE REQUISIÇÕES</strong></p>
+        </div>
+      </div>
+      <!-- Top Solicitantes: abre no modal (stopPropagation: não abre o modal do gráfico junto) -->
+      <button onclick="event.stopPropagation();abrirModal('requisicoes_solicitantes')" class="inline-flex items-center px-3 py-2 bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-600 text-xs font-semibold rounded-lg transition-all" title="Quem mais abre requisições (coluna Aberto por)">
+        <svg class="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 10h18M3 14h18M10 4v16M14 4v16" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        Top Solicitantes · <span id="reqb-solicitantes-info" class="ml-1 font-normal">--</span>
+      </button>
+    </div>
+    <div id="reqb-grafico-diario" class="chart-google" style="height:280px;min-height:280px">
+      <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+    </div>
+    <div class="pt-3 mt-2 border-t border-slate-100 space-y-2">
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] font-bold text-slate-800">
+        <span class="inline-flex items-center"><span class="w-2.5 h-2.5 rounded-sm bg-[#3730a3] mr-1.5"></span>Requisições abertas no dia</span>
+      </div>
+      <p class="text-[13px] font-medium text-slate-700 leading-relaxed">
+        Cada <strong class="font-bold text-slate-900">coluna</strong> é um <strong class="font-bold text-slate-900">dia</strong> (coluna Aberto); o número em cima é a quantidade aberta no dia.
+        Passe o mouse sobre a coluna para ver também o <strong class="font-bold text-slate-900">% dentro do SLA</strong> daquele dia.
+      </p>
+    </div>
+  </section>
+
+</div>

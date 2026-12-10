@@ -1,0 +1,91 @@
+<div class="space-y-6">
+
+  <!-- CARDS KPI -->
+  <section class="grade-auto cards-escuros" style="--min:220px">
+
+    <!-- Total -->
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('changes')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Total de Changes</h3>
+      <span class="text-7xl font-black text-indigo-800 font-mono tracking-tighter leading-none" id="change-total-detalhamento">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">CALCULOS SM · Total geral</p>
+    </div>
+
+    <!-- EX -->
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('changes_expurgo')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Expurgos (EX)</h3>
+      <span class="text-7xl font-black text-sky-600 font-mono tracking-tighter leading-none" id="change-ex-detalhamento">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">Registros na aba EXPURGO SM</p>
+    </div>
+
+    <!-- F -->
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('changes_falhas')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Falhas (F)</h3>
+      <span class="text-7xl font-black text-amber-500 font-mono tracking-tighter leading-none" id="change-f-detalhamento">--</span>
+      <p class="text-[11px] text-slate-400 mt-2">"Violado?" = SIM na BASE SMs (col. O)</p>
+    </div>
+
+    <!-- SLA: div (e não span) para a cor da meta não ser sobrescrita pelo branco dos cards -->
+    <div class="bg-white rounded-2xl p-8 border border-slate-200/90 shadow-card flex flex-col items-center justify-center text-center hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('changes_falhas')">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">SLA de Changes</h3>
+      <div class="text-7xl font-black font-mono tracking-tighter leading-none whitespace-nowrap" id="change-sla-detalhamento">--</div>
+      <p class="text-[11px] text-slate-400 mt-2">(Total − Falhas) ÷ Total · meta ≥ 98%</p>
+    </div>
+
+  </section>
+
+  <!-- GRÁFICOS -->
+  <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Changes por Dia -->
+    <div class="lg:col-span-7 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('changes')">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+        <div class="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M7 12l3-3 3 3 4-4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">Changes por Dia</h3>
+          <p class="text-[11px] text-slate-400">Cada ponto é uma data e a quantidade de changes daquele dia</p>
+        </div>
+      </div>
+      <div id="grafico-change-diario" class="chart-google" style="height:300px;min-height:300px">
+        <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+      </div>
+      <div class="pt-3 mt-2 border-t border-slate-100 space-y-2">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] font-bold text-slate-800">
+          <span class="inline-flex items-center"><span class="w-4 h-1 rounded-full bg-[#3730a3] mr-1.5"></span>Changes — quantidade de changes na data</span>
+        </div>
+        <p class="text-[13px] font-medium text-slate-700 leading-relaxed">
+          Cada <strong class="font-bold text-slate-900">ponto</strong> do gráfico corresponde a uma <strong class="font-bold text-slate-900">data</strong> (eixo horizontal).
+          A altura do ponto e o número acima dele são a quantidade de changes daquele dia. Passe o mouse sobre um ponto para ver a data e o valor.
+        </p>
+      </div>
+    </div>
+
+    <!-- Oferta de Serviço -->
+    <div class="lg:col-span-5 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('changes')">
+      <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
+        <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">Oferta de Serviço</h3>
+          <p class="text-[11px] text-slate-400">Top 5 ofertas com mais changes no mês</p>
+        </div>
+      </div>
+      <div id="grafico-change-servicos" class="chart-google" style="height:300px;min-height:300px">
+        <div class="flex items-center justify-center h-full text-slate-400 text-xs">Carregando...</div>
+      </div>
+      <div class="pt-3 mt-2 border-t border-slate-100 space-y-2">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] font-bold text-slate-800">
+          <span class="inline-flex items-center"><span class="w-2.5 h-2.5 rounded-sm bg-[#3730a3] mr-1.5"></span>Top 5 — changes por oferta de serviço</span>
+        </div>
+        <p class="text-[13px] font-medium text-slate-700 leading-relaxed">
+          Mostra as <strong class="font-bold text-slate-900">5 ofertas de serviço</strong> com mais changes no mês (CÁLCULOS SM, J2:K6).
+          Cada <strong class="font-bold text-slate-900">barra</strong> é uma oferta; o comprimento e o número ao lado são a quantidade de changes dela.
+        </p>
+      </div>
+    </div>
+
+  </section>
+
+</div>
