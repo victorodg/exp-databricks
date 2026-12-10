@@ -949,3 +949,12 @@ SLA de Changes, relatório de alertas e Exportar publicados na versão 54 (10/12
   mais novo (Código.gs → `_incidentesServiceNow_`).
 - A janela mostra a data da última exportação. Atualização é manual: exportar de novo e colocar o arquivo na pasta.
 - Dez/26 em 10/12: 349 de 365 chamados INC da base cobertos. Publicado na versão 55.
+### Quadros novos da Gestão de Alertas (10/12/2026)
+
+- Por Fornecedor, Por Aplicação Sysmap e Por Aplicação Accenture: coluna Equipes Acionadas (Alertas Gerais + Autenticacao),
+  equipes separadas por vírgula, cada uma soma a Quantidade de Problems; no fornecedor a linha conta uma vez. Fornecedores
+  agrupados: Sysmap, Accenture (inclui ACCT), Compasso, GERA, Observability; as demais equipes aparecem pelo nome.
+- Prioridade e Grupo de Atribuição: cada chamado INC do mês uma vez, com o dado dos CSVs do ServiceNow.
+- Backend: Código.gs → `obterDistribuicoesAlertas_` (campo `distribuicoes` de `obterDadosAlertas`); front: JS.html →
+  `desenharDistribuicoesAlertas`. Mês com pacote antigo no cache mostra "Clique em Atualizar".
+- Conferido no /dev com dezembro; ainda não publicado.

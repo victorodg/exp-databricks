@@ -2381,6 +2381,52 @@
       mostrarErro(["grafico-evolucao-alertas"], msg);
     });
   }
+  // Gestão de Alertas — Fornecedor, aplicações, Prioridade e Grupo de Atribuição (Código.js → obterDistribuicoesAlertas_)
+  var DIST_ALERTAS_ = {
+    alertas_dist_fornecedor: { campo: "fornecedor", coluna: "Fornecedor", cor: "#0891b2", top: 5 },
+    alertas_dist_sysmap:     { campo: "sysmap", coluna: "Aplicação Sysmap", cor: "#4f46e5", top: 5 },
+    alertas_dist_accenture:  { campo: "accenture", coluna: "Aplicação Accenture", cor: "#7c3aed", top: 5 },
+    alertas_dist_prioridade: { campo: "prioridade", coluna: "Prioridade", cor: "#d97706", top: 6, chamados: true },
+    alertas_dist_grupo:      { campo: "grupo", coluna: "Grupo de Atribuição", cor: "#0284c7", top: 10, chamados: true }
+  };
+  function itensDistAlertas(d, c) {
+    var l = (d[c.campo] || []).slice();
+    if (c.campo === "prioridade") l.sort(function (a, b) { return String(a[0]).localeCompare(String(b[0])); });
+    return l;
+  }
+  function desenharDistribuicoesAlertas(d) {
+    var ok = !!d && d.sucesso === true;
+    definirTexto(["dist-servicenow-nota"], !ok ? "--" : (d.erroSnow || !d.snowEm ? "ServiceNow indisponível"
+      : formatarNumero(d.chamadosComSnow) + " de " + formatarNumero(d.chamados) + " chamados INC do mês · ServiceNow exportado em " + d.snowEm));
+    Object.keys(DIST_ALERTAS_).forEach(function (tipo) {
+      var c = DIST_ALERTAS_[tipo], id = "dist-" + c.campo, el = document.getElementById(id);
+      if (!el) return;
+      if (!ok) { mostrarSemDados(id, "Sem dados", escaparHtml(d && d.mensagem || "Clique em Atualizar para calcular este mês.")); return; }
+      var l = itensDistAlertas(d, c);
+      if (!l.length) { mostrarSemDados(id, "Sem dados", c.chamados ? "Nenhum chamado do mês no CSV do ServiceNow." : "Nenhum alerta no mês."); return; }
+      var max = Math.max.apply(null, l.map(function (x) { return x[1]; }));
+      el.innerHTML = l.slice(0, c.top).map(function (x) {
+        return '<div class="flex items-center gap-3 py-1.5">' +
+          '<span class="w-2/5 truncate text-[13px] font-semibold text-slate-700" title="' + escaparHtml(x[0]) + '">' + escaparHtml(x[0]) + '</span>' +
+          '<span class="flex-1 h-4 rounded bg-slate-100 overflow-hidden"><span class="block h-full rounded" style="width:' + (x[1] / max * 100).toFixed(1) + '%;background:' + c.cor + '"></span></span>' +
+          '<span class="w-14 text-right text-[13px] font-black text-slate-900 font-mono">' + formatarNumero(x[1]) + '</span></div>';
+      }).join("") + (l.length > c.top ? '<p class="text-[11px] text-slate-400 mt-1">Mais ' + (l.length - c.top) + ' na lista completa (clique).</p>' : "");
+    });
+  }
+  function abrirModalDistAlertas(tipo) {
+    var c = DIST_ALERTAS_[tipo], d = dadosAlertasCache && dadosAlertasCache.distribuicoes;
+    if (!d || d.sucesso !== true) return exibirModal(tipo, "", [], [], d ? "Erro: " + d.mensagem : "Os dados ainda estão carregando.");
+    var l = itensDistAlertas(d, c), total = l.reduce(function (s, x) { return s + x[1]; }, 0);
+    var cab = [c.coluna, c.chamados ? "Chamados" : "Quantidade de Problems"];
+    if (c.chamados) cab.push("Percentual");
+    exibirModal(tipo, "Aba " + d.aba + (c.chamados ? " · cada chamado INC uma vez · ServiceNow exportado em " + (d.snowEm || "--") : " · coluna Equipes Acionadas · linha com mais de uma equipe conta para cada uma"),
+      cab, linhasModalTexto(l.map(function (x) {
+        var linha = [x[0], formatarNumero(x[1])];
+        if (c.chamados) linha.push(formatarPercentual(total ? x[1] / total * 100 : 0));
+        return linha;
+      })), "Sem dados.");
+  }
+
   function processarRetornoAlertas(r) {
     if (!r || r.sucesso !== true) { ["gestao-alertas-resultados-gerais", "gestao-alertas-total"].forEach(function (id) { var e = document.getElementById(id); if (e) { e.innerText = "Erro"; e.title = r && r.mensagem ? r.mensagem : "Backend sem dados."; } }); return false; }
     // Total de Alertas = soma da col. C; Total de Gestão = soma da col. D (Código.js → calcularAssertividadeAlertas_)
@@ -2403,6 +2449,7 @@
     definirTexto(["alertas-promovidos-total"], pr && pr.sucesso === true ? formatarNumero(pr.total) : "--");
     // War Room é pizza (o card "Houve Intervenção Técnica?" saiu em 13/11/2026: a informação já está em War Room x Ação Técnica)
     desenharTabelaWarRoom(r.cenariosWarRoom);
+    desenharDistribuicoesAlertas(r.distribuicoes);
     desenharGraficoEvolucaoAlertas(r.evolucao); // HTML: não precisa esperar o Google Charts
     if (googleChartsPronto) { desenharGraficoAlertasPeriodo(r.porPeriodo); desenharGraficoPromovidosIC(pr); desenharGraficoWarRoom(r.cenariosWarRoom); }
   }
@@ -3064,6 +3111,11 @@
     alertas_promovidos:  "Promovidos a IC",
     alertas_intervencao: "Houve Intervenção Técnica? — Alertas",
     alertas_warroom:     "Impactos Evitados e Gestões de Alertas",
+    alertas_dist_fornecedor: "Alertas por Fornecedor",
+    alertas_dist_sysmap:     "Alertas por Aplicação Sysmap",
+    alertas_dist_accenture:  "Alertas por Aplicação Accenture",
+    alertas_dist_prioridade: "Chamados de alerta por Prioridade",
+    alertas_dist_grupo:      "Chamados de alerta por Grupo de Atribuição",
     sev3_origens:     "Incidentes SEV 3 por origem",
     mttr_geral:      "MTTR Geral — incidentes com abertura e encerramento",
     mttr_tecnologia: "MTTR Tecnologia",
@@ -3173,6 +3225,7 @@
         ["Solicitante", "Total Chamados", "Principal Fluxo Solicitado", "% do Total"],
         linhasModalTexto((br.solicitantes || []).map(function (s) { return [s[0], formatarNumero(s[1]), s[2], formatarPercentual(Number(s[3]) || 0)]; })));
     }
+    if (tipo.indexOf("alertas_dist_") === 0) return abrirModalDistAlertas(tipo);
     if (tipo.indexOf("changes") === 0 || tipo.indexOf("requisicoes") === 0 || tipo === "alertas_intervencao" || tipo.indexOf("alertas_relatorio") === 0) return abrirModalSobDemanda(tipo);
     // War Room x Ação Técnica: tabela com os mesmos números do gráfico (C25:C27)
     if (tipo === "alertas_warroom") {

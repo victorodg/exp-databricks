@@ -178,6 +178,18 @@ function mesclarSev3_(rs) {
   };
 }
 
+function mesclarDistribuicoesAlertas_(ds) {
+  if (!ds.length) return { sucesso: false, mensagem: "Sem dados." };
+  var res = { sucesso: true, aba: ds[0].aba, chamados: 0, chamadosComSnow: 0, snowEm: "", erroSnow: "" };
+  ["fornecedor", "sysmap", "accenture", "prioridade", "grupo"].forEach(function (c) {
+    var m = {};
+    ds.forEach(function (d) { (d[c] || []).forEach(function (x) { m[x[0]] = (m[x[0]] || 0) + x[1]; }); });
+    res[c] = _rankingAlertas_(m);
+  });
+  ds.forEach(function (d) { res.chamados += d.chamados || 0; res.chamadosComSnow += d.chamadosComSnow || 0; if (d.snowEm) res.snowEm = d.snowEm; });
+  return res;
+}
+
 function mesclarAlertas_(rs) {
   var ok = function (campo) { return rs.map(function (r) { return r[campo]; }).filter(function (x) { return x && x.sucesso === true; }); };
   var dataDe = function (t) { var m = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(String(t)); return m ? m[3] + m[2] + m[1] : String(t); };
@@ -212,6 +224,7 @@ function mesclarAlertas_(rs) {
     sucesso: true, total: alertas, totalGestao: gestao, evolucao: evolucao,
     assertividade: { alertas: alertas, gestao: gestao, linhas: _soma_(rs, function (r) { return r.assertividade ? r.assertividade.linhas : 0; }), percentual: alertas > 0 ? gestao / alertas * 100 : null },
     porPeriodo: porPeriodo, promovidosIC: promovidosIC, baseAlertas: baseAlertas, cenariosWarRoom: cenariosWarRoom,
+    distribuicoes: mesclarDistribuicoesAlertas_(ok("distribuicoes")),
     cabecalhos: rs[0].cabecalhos || [], linhas: [].concat.apply([], rs.map(function (r) { return r.linhas || []; })),
     aba: _unicosTexto_(rs.map(function (r) { return r.aba; })).join(" + "), coluna: "C"
   };

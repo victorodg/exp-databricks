@@ -1340,7 +1340,7 @@ function obterDadosAlertas() {
     // Totais do mês: Alertas = soma da col. C e Gestão = soma da col. D (linhas de dia, sem a linha de total)
     var assertividade = calcularAssertividadeAlertas_(aba);
 
-    return { sucesso: true, total: assertividade.alertas, totalGestao: assertividade.gestao, evolucao: evolucao, assertividade: assertividade, porPeriodo: obterAlertasPorPeriodo_(), promovidosIC: obterPromovidosIC_(), baseAlertas: obterIndicadoresBaseAlertas_(), cenariosWarRoom: obterCenariosWarRoom_(), cabecalhos: cabecalhos, linhas: linhas, aba: aba.getName(), coluna: "C" };
+    return { sucesso: true, total: assertividade.alertas, totalGestao: assertividade.gestao, evolucao: evolucao, assertividade: assertividade, porPeriodo: obterAlertasPorPeriodo_(), promovidosIC: obterPromovidosIC_(), baseAlertas: obterIndicadoresBaseAlertas_(), cenariosWarRoom: obterCenariosWarRoom_(), distribuicoes: obterDistribuicoesAlertas_(), cabecalhos: cabecalhos, linhas: linhas, aba: aba.getName(), coluna: "C" };
   } catch (erro) {
     return { sucesso: false, total: 0, totalGestao: 0, evolucao: [["Data", "Alertas", "Gestão"]], cabecalhos: [], linhas: [], mensagem: erro && erro.message ? erro.message : String(erro) };
   }
@@ -2287,6 +2287,66 @@ function _tabelaRelatorioAlertas_(cfg, tipo) {
     : "Prioridade e Grupo de Atribuição: ServiceNow exportado em " + Utilities.formatDate(snow.atualizado, fuso, "dd/MM HH:mm"));
   return { cabecalhos: ["Data", COLUNAS_RELATORIO_ALERTAS_[0], "Prioridade", "Grupo de Atribuição"].concat(COLUNAS_RELATORIO_ALERTAS_.slice(1)), linhas: linhas.slice(0, LIMITE_LINHAS_MODAL).map(function (x) { return x.celulas; }),
            totalLinhas: linhas.length, aba: base.aba, aviso: avisos.join(" · ") };
+}
+
+// Gestão de Alertas: Fornecedor, Aplicação Sysmap e Accenture (como no Book), Prioridade e Grupo de Atribuição (10/12/2026).
+// Equipes Acionadas separadas por vírgula: cada equipe recebe a Quantidade de Problems da linha; no fornecedor a linha
+// conta uma vez. Prioridade e Grupo: cada chamado INC do mês uma vez, com o dado do CSV do ServiceNow.
+var APELIDOS_EQUIPE_ALERTAS_ = { "SYSMAP CB": "Sysmap CB", "SYSMAP CAPTA": "Sysmap Capta",
+  "SYSMAP MI NEGOCIO EXP VENDAS": "Sysmap Mi Negocio", "TD-ACCT-SS-FVNATURAYAVON": "FV Natura y Avon" };
+function _fornecedorEquipe_(chave) {
+  if (chave.indexOf("SYSMAP") !== -1) return "Sysmap";
+  if (/ACCENTURE|ACCT/.test(chave)) return "Accenture";
+  if (chave.indexOf("COMPASSO") !== -1) return "Compasso";
+  if (/^GERA\b/.test(chave)) return "GERA";
+  if (chave === "OBSERVABILITY") return "Observability";
+  return "";
+}
+function _rankingAlertas_(mapa) {
+  return Object.keys(mapa).filter(function (k) { return mapa[k] > 0; }).map(function (k) { return [k, mapa[k]]; })
+    .sort(function (a, b) { return b[1] - a[1] || String(a[0]).localeCompare(String(b[0])); });
+}
+function obterDistribuicoesAlertas_() {
+  try {
+    var base = _baseAlertasDoMes_(obterConfig().ABA_CONSOLIDADO_ALERTAS);
+    var normal = function (t) { return _normalizarTextoInc(t).replace(/\s+/g, " ").trim(); };
+    var cab = base.cabecalhoExibido.map(normal), iEq = cab.indexOf(normal("Equipes Acionadas")), iCh = cab.indexOf(normal("Chamado"));
+    if (iEq === -1) throw new Error("Não achei a coluna Equipes Acionadas na aba '" + base.aba + "'.");
+    var fornecedor = {}, sysmap = {}, accenture = {}, nomes = {}, chamados = {};
+    var somar = function (mapa, k, v) { mapa[k] = (mapa[k] || 0) + v; };
+    base.linhas.forEach(function (l, i) {
+      var p = converterNumeroGraficoAlertas(l[COL_QTD_PROBLEMS_ALERTAS_]), forn = {}, apps = {};
+      String(base.exibidas[i][iEq]).split(",").forEach(function (bruto) {
+        var nome = bruto.trim(), chave = normal(nome);
+        if (!chave || chave === "N/A") return;
+        var f = _fornecedorEquipe_(chave);
+        if (APELIDOS_EQUIPE_ALERTAS_[chave]) { nome = APELIDOS_EQUIPE_ALERTAS_[chave]; chave = normal(nome); }
+        if (!nomes[chave]) nomes[chave] = nome;
+        forn[f || nomes[chave]] = true;
+        if (f === "Sysmap" || f === "Accenture") apps[nomes[chave]] = f;
+      });
+      Object.keys(forn).forEach(function (f) { somar(fornecedor, f, p); });
+      Object.keys(apps).forEach(function (a) { somar(apps[a] === "Sysmap" ? sysmap : accenture, a, p); });
+      if (iCh !== -1) (String(base.exibidas[i][iCh]).toUpperCase().match(/INC\d+/g) || []).forEach(function (n) { chamados[n] = true; });
+    });
+    var prioridade = {}, grupo = {}, comSnow = 0, snowEm = "", erroSnow = "";
+    try {
+      var snow = _incidentesServiceNow_();
+      Object.keys(chamados).forEach(function (n) {
+        var x = snow.mapa[n];
+        if (!x) return;
+        comSnow++;
+        somar(prioridade, x.prioridade || "(sem prioridade)", 1);
+        somar(grupo, x.grupo || "(sem grupo)", 1);
+      });
+      if (snow.atualizado) snowEm = Utilities.formatDate(snow.atualizado, Session.getScriptTimeZone() || "America/Sao_Paulo", "dd/MM HH:mm");
+    } catch (e) { erroSnow = e && e.message ? e.message : String(e); console.warn("ServiceNow: " + erroSnow); }
+    return { sucesso: true, aba: base.aba, fornecedor: _rankingAlertas_(fornecedor), sysmap: _rankingAlertas_(sysmap),
+             accenture: _rankingAlertas_(accenture), prioridade: _rankingAlertas_(prioridade), grupo: _rankingAlertas_(grupo),
+             chamados: Object.keys(chamados).length, chamadosComSnow: comSnow, snowEm: snowEm, erroSnow: erroSnow };
+  } catch (e) {
+    return { sucesso: false, mensagem: e && e.message ? e.message : String(e) };
+  }
 }
 
 function obterTabelaDetalhe(tipo) {

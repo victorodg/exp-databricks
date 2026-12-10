@@ -105,6 +105,43 @@
       <div id="tabela-alertas-warroom" class="text-[13px] font-medium text-slate-700">Carregando...</div>
     </div>
 
+    <!-- Fornecedor, aplicações, Prioridade e Grupo de Atribuição (10/12/2026) — JS.html → desenharDistribuicoesAlertas -->
+    <div class="lg:col-span-4 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('alertas_dist_fornecedor')">
+      <div class="pb-3 border-b border-slate-100 mb-3">
+        <h3 class="text-sm font-bold text-slate-800">Por Fornecedor</h3>
+        <p class="text-[11px] text-slate-400">Problems por equipe acionada, agrupadas por fornecedor</p>
+      </div>
+      <div id="dist-fornecedor" class="text-[13px] text-slate-500">Carregando...</div>
+    </div>
+    <div class="lg:col-span-4 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('alertas_dist_sysmap')">
+      <div class="pb-3 border-b border-slate-100 mb-3">
+        <h3 class="text-sm font-bold text-slate-800">Por Aplicação Sysmap</h3>
+        <p class="text-[11px] text-slate-400">Problems por aplicação acionada</p>
+      </div>
+      <div id="dist-sysmap" class="text-[13px] text-slate-500">Carregando...</div>
+    </div>
+    <div class="lg:col-span-4 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('alertas_dist_accenture')">
+      <div class="pb-3 border-b border-slate-100 mb-3">
+        <h3 class="text-sm font-bold text-slate-800">Por Aplicação Accenture</h3>
+        <p class="text-[11px] text-slate-400">Problems por aplicação acionada</p>
+      </div>
+      <div id="dist-accenture" class="text-[13px] text-slate-500">Carregando...</div>
+    </div>
+    <div class="lg:col-span-6 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('alertas_dist_prioridade')">
+      <div class="pb-3 border-b border-slate-100 mb-3">
+        <h3 class="text-sm font-bold text-slate-800">Prioridade</h3>
+        <p class="text-[11px] text-slate-400">Chamados de alerta · <span id="dist-servicenow-nota">--</span></p>
+      </div>
+      <div id="dist-prioridade" class="text-[13px] text-slate-500">Carregando...</div>
+    </div>
+    <div class="lg:col-span-6 min-w-0 bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all flex flex-col cursor-pointer" onclick="abrirModal('alertas_dist_grupo')">
+      <div class="pb-3 border-b border-slate-100 mb-3">
+        <h3 class="text-sm font-bold text-slate-800">Grupo de Atribuição</h3>
+        <p class="text-[11px] text-slate-400">Chamados de alerta por fila do ServiceNow</p>
+      </div>
+      <div id="dist-grupo" class="text-[13px] text-slate-500">Carregando...</div>
+    </div>
+
   </section>
 
 </div>
