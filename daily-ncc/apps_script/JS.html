@@ -13,7 +13,7 @@
     resultados:  { titulo: "Resultados Gerais",       sub: "Visão executiva e saúde da operação" },
     incidentes:  { titulo: "Incidentes Críticos",     sub: "Distribuição diária de SEV 0 e SEV 1" },
     sev3:        { titulo: "SEV 3",                   sub: "Detalhamento de incidentes SEV 3" },
-    ecabs:       { titulo: "ECABs",                   sub: "Distribuição dos ECABs por tipo e oferta de serviço" },
+    ecabs:       { titulo: "ECABs",                   sub: "Distribuição dos ECABs por tipo e por dia" }, // "e oferta de serviço" saiu com o quadro oculto (17/12/2026)
     analisetempo:     { titulo: "Análise de Tempo",             sub: "Mediana do tempo entre a resposta de acionamento e o marco zero" },
     priorizacoes:     { titulo: "Priorizações",                 sub: "Priorizações do mês por país, serviço e grupo resolvedor" },
     requisicoes: { titulo: "Requisições",             sub: "Comparação de atendimento e fluxos" },
@@ -4226,8 +4226,9 @@
       texto: "<p>ECAB é o comitê de <strong>mudanças emergenciais</strong>. Os cards mostram o total do mês e a divisão entre <strong>Correção</strong> (corrigir um problema) e <strong>Melhoria</strong> (evoluir o ambiente).</p>" },
     { pagina: "ecabs", alvo: "#grafico-ecab-detalhamento", card: true, titulo: "ECAB por Tipo",
       texto: "<p>Uma coluna por tipo: o número em cima é a quantidade e embaixo o % do total. Clique para ver a lista; a tabela abaixo também lista cada ECAB.</p>" },
-    { pagina: "ecabs", alvo: "#grafico-ecab-ofertas", card: true, titulo: "ECABs por Oferta de Serviço",
-      texto: "<p>Uma barra por <strong>oferta de serviço</strong>, com a quantidade de ECABs do período.</p><p>A oferta vem da coluna <strong>Oferta de Serviço</strong> da aba ECABs da Daily. Sem ela, o painel procura a change na BASE SMs; sem achar, a ECAB fica em <strong>Sem oferta</strong> (cinza).</p>" },
+    // Quadro "ECABs por Oferta de Serviço" oculto em 17/12/2026 (Page_ECABs.html): passo do guia desligado junto.
+    // { pagina: "ecabs", alvo: "#grafico-ecab-ofertas", card: true, titulo: "ECABs por Oferta de Serviço",
+    //   texto: "<p>Uma barra por <strong>oferta de serviço</strong>, com a quantidade de ECABs do período.</p><p>A oferta vem da coluna <strong>Oferta de Serviço</strong> da aba ECABs da Daily. Sem ela, o painel procura a change na BASE SMs; sem achar, a ECAB fica em <strong>Sem oferta</strong> (cinza).</p>" },
 
     { pagina: "requisicoes", alvo: "#page-requisicoes .cards-escuros", titulo: "Requisições",
       texto: "<p>Quantas requisições ficaram <strong>dentro</strong> e <strong>fora do SLA</strong> e o <strong>% de SLA</strong> (meta de <strong>98%</strong>).</p><p>O <strong>MTTR</strong> fica junto dos cards. Mais abaixo, a <strong>análise detalhada</strong>: requisições abertas por dia, com o botão <strong>Top Solicitantes</strong> (quem mais abre requisições).</p>" },

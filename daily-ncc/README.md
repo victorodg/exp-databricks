@@ -887,6 +887,12 @@ textos longos como texto, vazio continua vazio.
   H: a linha "Responsável: Melhoria Contínua NCC" aparece na primeira página e nas outras, e o gráfico por oferta mostra
   SAP Infraestrutura 4, SAP Faturamento 2, Firewall 1, Middleware 1 e PIPF 1 (= 9, nenhuma "Sem oferta"), com o subtítulo
   "coluna H da aba ECABs".
+- **Quadro oculto (17/12/2026, versão 69):** a coluna H da aba ECABs de dez/2026 estava sem cabeçalho e vazia, e o
+  gráfico saiu com 1 oferta pela BASE SMs e 16 "Sem oferta". Foi pedido para tirar o quadro da tela: a base de ofertas
+  vai ser montada no ServiceNow (todas as changes, filtradas pelas que tiveram ECAB). `Page_ECABs.html`: a seção ganhou
+  `style="display:none"` (o cálculo e o desenho continuam; `desenharEcabOfertas` não desenha em quadro invisível).
+  `JS.html`: passo do guia comentado e subtítulo da página "Distribuição dos ECABs por tipo e por dia". Conferido no
+  `/dev` e no `/exec` de dez/2026. Para voltar: tirar o `display:none`, descomentar o passo e trocar a fonte da oferta.
 
 ### Automação do Baseline NCC - Vol. e SLA (CDES-3926 · 04/12/2026)
 

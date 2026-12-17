@@ -52,8 +52,10 @@
     </div>
   </section>
 
-  <!-- ECABs POR OFERTA DE SERVIÇO (04/12/2026 · Código.js → _ofertasEcab_: coluna "Oferta" da aba ECABs, senão a BASE SMs pelo nº da change) -->
-  <section class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('ecabs')">
+  <!-- ECABs POR OFERTA DE SERVIÇO (04/12/2026 · Código.js → _ofertasEcab_: coluna "Oferta" da aba ECABs, senão a BASE SMs pelo nº da change)
+       OCULTO em 17/12/2026: a base de ofertas vai ser montada no ServiceNow (todas as changes, filtradas pelas que
+       tiveram ECAB). Para mostrar de novo: tirar o style="display:none" e o comentário do passo no guia (JS.html). -->
+  <section style="display:none" class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card hover:shadow-xl transition-all cursor-pointer" onclick="abrirModal('ecabs')">
     <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 mb-4">
       <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 6h16M4 10h10M4 14h13M4 18h7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
