@@ -1052,3 +1052,7 @@ Nova caixa "Comentários dos Detratores" na página C-SAT (notas 1 e 2, com o te
 ## Análise de ICs dentro do Daily NCC (21/12/2026)
 
 A página Incidentes › Análise de ICs deixou de depender do app separado "Painel de ICs". O código agora está no projeto do Daily NCC: `AnaliseIcs.gs` (leitura, regras de classificação, cache de 60 min, `obterHtmlAnaliseIcs`, `atualizarAnaliseIcs`) e `PainelIcs.html` (a página). Jan–out/2026 vêm do Registro de Incidentes legado; nov em diante, da Daily do mês (cadastro de fontes do Daily NCC, sem lista fixa para mexer todo mês) + Incidentes_Atual_V2. 848 ICs em 21/12. O link "Abrir em tela cheia" foi retirado. Falta publicar a nova versão.
+
+### Análise de ICs: fonte única = Registro de Incidentes (21/12/2026, tarde)
+
+A lista passou a vir só do Registro de Incidentes: jan–out/2026 do arquivo legado e nov/2026 em diante do Incidentes_Atual_V2 (severidade, datas, origem, impacto, ofensor e solução da própria linha). A Daily saiu da conta. Conferido com a página do Rodolfo (Sites "ics-nov-dez-2026-atual", 90 ICs de 03/11 a 06/12: SEV 0 = 42, SEV 1 = 16, SEV 3 = 32): são exatamente as 90 primeiras linhas do V2. Total no painel: 840 ICs (706 legado + 134 V2). Falta publicar a nova versão.

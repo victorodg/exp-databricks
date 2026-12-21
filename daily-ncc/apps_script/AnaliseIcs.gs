@@ -1,22 +1,15 @@
 // =====================================================================================
 // ANÁLISE DE ICs (página Incidentes › Análise de ICs) — antes um app separado ("Painel de ICs"); desde 21/12/2026 faz parte
-// do Daily NCC. Jan–out/2026: Registro de Incidentes legado. Nov em diante: Daily do mês › IC + SEV 3 + Incidentes_Atual_V2.
+// do Daily NCC. Fonte única: o Registro de Incidentes — jan–out/2026 no arquivo legado e nov/2026 em diante no Incidentes_Atual_V2
+// (severidade, datas, origem, impacto, ofensor e solução vêm da própria linha do Registro; a Daily não entra).
 // Classifica cada IC (regras abaixo) e monta a página (PainelIcs.html). Cache de CONFIG_ICS.CACHE_MIN min.
-// Mês novo: nada a fazer — as Dailys vêm do mesmo cadastro de fontes do painel (FONTES_POR_MES / CFG_FONTES).
+// Mês novo: nada a fazer — os ICs do mês entram assim que forem registrados no V2.
 // Para recalcular na hora: rode atualizarAnaliseIcs() no editor.
 // =====================================================================================
 var CONFIG_ICS = {
-  // Mês novo: acrescente a linha com o ID da planilha Daily do mês (a mesma do FONTES_POR_MES do Daily NCC).
-  DAILY_POR_MES: {
-    "2026-11": "1i-opX8-qhJsRJDkW2J5fuy4DbHNDvzIBHtwdQ9Ruf9Y",   // 11_26.Novembro - Daily Operacional
-    "2026-12": "14CicSbsa__P-2gWUvAdYZYUWYgkz8JN1ASN76e_0xlo"    // Dezembro - Daily Operacional
-  },
-  // Histórico (pedido de 21/12/2026): antes da primeira Daily acima, a lista vem do Registro de Incidentes legado
-  // (Incidentes_Legado_Ate_Outubro2026 › RegistroINC), que já traz impacto, ofensor e solução na própria linha.
+  // Registro de Incidentes legado (Incidentes_Legado_Ate_Outubro2026 › RegistroINC): jan a out/2026.
   LEGADO: { ID: "1PlCM6BTdHFso7ZgA48uk60M0_YwA-SIfltHP-N4RIN4", ABA: "RegistroINC", DE: "2026-01", ATE: "2026-10" },
-  DAILY_DESDE: "2026-11",
-  ABA_DAILY: "IC + SEV 3",
-  ID_BASE: "1RG03SzEB58sBnuW-ZX_nxcUyAUoQc14oidNXHJ0B-Vs",   // Incidentes_Atual_V2 (textos: Impacto, Ofensor, Solução)
+  ID_BASE: "1RG03SzEB58sBnuW-ZX_nxcUyAUoQc14oidNXHJ0B-Vs",   // Incidentes_Atual_V2: nov/2026 em diante
   ABA: "RegistroINC",
   CACHE_MIN: 60,
   FUSO: "America/Sao_Paulo",
@@ -39,51 +32,26 @@ function lerBaseIcs_() {
   }).filter(function (r) { return r["Chamado"] || r["Severidade"]; });
 }
 
-// Daily › IC + SEV 3 → mesmas chaves da RegistroINC
-var COLUNAS_DAILY_ICS = {
-  "Chamado": "Incidente Critico", "Severidade": "Severidade", "Título do Incidente": "Título", "Abrangência": "Abrangência",
-  "Origem": "Origem", "Definição do INC": "Definição do INC", "Hora de Encerramento": "Fim do Impacto"
-};
-// Dailys de nov/2026 em diante: as mesmas do cadastro de fontes do Daily NCC (URL_PLANILHA_DAILY de cada mês);
-// se o cadastro não abrir, vale a lista fixa de CONFIG_ICS.DAILY_POR_MES.
-function dailyPorMesIcs_() {
-  var mapa = {};
-  try {
-    var fontes = fontesPorMes_();
-    Object.keys(fontes).forEach(function (mes) {
-      if (mes < CONFIG_ICS.DAILY_DESDE) return;
-      var m = String((fontes[mes] || {}).URL_PLANILHA_DAILY || "").match(/\/d\/([\w-]+)/);
-      if (m) mapa[mes] = m[1];
-    });
-  } catch (e) { console.warn("Análise de ICs: cadastro de fontes indisponível (" + e.message + ")"); }
-  return Object.keys(mapa).length ? mapa : CONFIG_ICS.DAILY_POR_MES;
-}
-function lerDailyIcs_() {
-  var porInc = {}, ordem = [], dailys = dailyPorMesIcs_();
-  Object.keys(dailys).sort().forEach(function (mes) {
-    var aba = SpreadsheetApp.openById(dailys[mes]).getSheetByName(CONFIG_ICS.ABA_DAILY);
-    if (!aba) throw new Error("Aba '" + CONFIG_ICS.ABA_DAILY + "' não encontrada na Daily de " + mes + ".");
-    var valores = aba.getDataRange().getDisplayValues();
-    var cab = valores[0].map(function (c) { return String(c).trim(); }), idx = {}, faltam = [];
-    Object.keys(COLUNAS_DAILY_ICS).forEach(function (k) {
-      var i = cab.indexOf(COLUNAS_DAILY_ICS[k]); if (i < 0) faltam.push(COLUNAS_DAILY_ICS[k]); idx[k] = i;
-    });
-    if (faltam.length) throw new Error("Colunas ausentes na Daily de " + mes + " › " + CONFIG_ICS.ABA_DAILY + ": " + faltam.join(", "));
-    valores.slice(1).forEach(function (v) {
-      var r = {};
-      Object.keys(idx).forEach(function (k) { r[k] = String(v[idx[k]] || "").trim(); });
-      var inc = r["Chamado"].toUpperCase();
-      if (!inc) return;
-      if (!porInc[inc]) ordem.push(inc);
-      porInc[inc] = r;   // o mesmo INC em dois meses: vale o arquivo mais novo
-    });
+// Incidentes_Atual_V2 › RegistroINC: só SEV 0, 1 e 3; "INC1 / INC2" fica com o primeiro; sem INC repetido.
+function lerV2Ics_() {
+  var vistos = {}, saida = [];
+  lerBaseIcs_().forEach(function (r) {
+    var sev = r["Severidade"].toUpperCase().replace(/\s+/g, " ");
+    if (sev !== "SEV 0" && sev !== "SEV 1" && sev !== "SEV 3") return;
+    r["Severidade"] = sev;
+    var m = r["Chamado"].toUpperCase().match(/I?NC\s*(\d+)/);
+    r["Chamado"] = m ? "INC" + m[1] : r["Chamado"].toUpperCase();
+    if (!r["Chamado"] || vistos[r["Chamado"]]) return;
+    vistos[r["Chamado"]] = true;
+    r._registro = true;
+    saida.push(r);
   });
-  return ordem.map(function (k) { return porInc[k]; });
+  return saida;
 }
 
-// Registro de Incidentes legado → mesmas chaves da Daily + Impacto, Ofensor e Solução. Só SEV 0, 1 e 3 abertos de DE a ATE.
+// Registro de Incidentes legado: só SEV 0, 1 e 3 abertos de DE a ATE.
 // A coluna A (Severidade) não tem cabeçalho nesse arquivo; as demais são procuradas pelo nome.
-function lerLegadoIcs_(jaNaDaily) {
+function lerLegadoIcs_(jaNoV2) {
   var L = CONFIG_ICS.LEGADO, aba = SpreadsheetApp.openById(L.ID).getSheetByName(L.ABA);
   if (!aba) throw new Error("Aba '" + L.ABA + "' não encontrada no registro legado.");
   var valores = aba.getDataRange().getDisplayValues();
@@ -104,24 +72,12 @@ function lerLegadoIcs_(jaNaDaily) {
     if (ym < L.DE || ym > L.ATE) return;
     var m = r["Chamado"].toUpperCase().match(/I?NC\s*(\d+)/);   // "INC1 / INC2" fica com o primeiro; "NC1" é INC1 digitado errado
     r["Chamado"] = m ? "INC" + m[1] : r["Chamado"].toUpperCase();
-    if (!r["Chamado"] || vistos[r["Chamado"]] || jaNaDaily[r["Chamado"]]) return;
+    if (!r["Chamado"] || vistos[r["Chamado"]] || jaNoV2[r["Chamado"]]) return;
     vistos[r["Chamado"]] = true;
     r._registro = true;
     saida.push(r);
   });
   return saida;
-}
-
-function mesclarIcs_(daily, registro) {
-  var porInc = {};
-  registro.forEach(function (r) { porInc[String(r["Chamado"]).trim().toUpperCase()] = r; });
-  return daily.map(function (d) {
-    var r = porInc[d["Chamado"].toUpperCase()], x = {};
-    Object.keys(d).forEach(function (k) { x[k] = d[k]; });
-    ["Impacto", "Ofensor", "Solução Aplicada"].forEach(function (c) { x[c] = r ? r[c] : ""; });
-    x._registro = !!r;
-    return x;
-  });
 }
 
 function periodoIcs_(dados) {
@@ -135,12 +91,12 @@ function periodoIcs_(dados) {
 }
 
 function montarPacoteIcs_() {
-  var daily = lerDailyIcs_(), jaNaDaily = {};
-  daily.forEach(function (d) { jaNaDaily[String(d["Chamado"]).toUpperCase()] = true; });
-  var dados = enriquecerIcs_(mesclarIcs_(daily, lerBaseIcs_()).concat(lerLegadoIcs_(jaNaDaily)));
+  var v2 = lerV2Ics_(), jaNoV2 = {};
+  v2.forEach(function (r) { jaNoV2[r["Chamado"]] = true; });
+  var dados = enriquecerIcs_(v2.concat(lerLegadoIcs_(jaNoV2)));
   var meta = {
     periodo: periodoIcs_(dados),
-    fonte: "Registro de Incidentes legado (jan–out/2026) · Daily › IC + SEV 3 + RegistroINC V2 (nov em diante)",
+    fonte: "Registro de Incidentes — legado (jan–out/2026) e V2 (nov/2026 em diante)",
     gerado_em: Utilities.formatDate(new Date(), CONFIG_ICS.FUSO, "dd/MM/yyyy HH:mm"),
     nota: "atualiza sozinho a cada " + CONFIG_ICS.CACHE_MIN + " min",
     total: dados.length
