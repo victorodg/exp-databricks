@@ -23,8 +23,13 @@ var PAINEL_MESES_ = {
   obterDadosAnaliseTempo:         { mesclar: "mesclarAnaliseTempo_",    fontes: ["ID_PLANILHA_ANALISE_TEMPO", "ABA_ANALISE_TEMPO"] },
   obterDados8020:                 { mesclar: "mesclar8020_",            fontes: ["ID_PLANILHA_8020"] },
   obterDadosPriorizacoes:         { mesclar: "mesclarPriorizacoes_",    fontes: null }, // planilha única filtrada pela data: nunca repete
-  obterDadosCsat:                 { mesclar: "mesclarCsat_",            fontes: null }  // idem (bases do C-SAT, filtradas pela data de envio)
+  obterDadosCsat:                 { mesclar: "mesclarCsat_",            fontes: null }, // idem (bases do C-SAT, filtradas pela data de envio)
+  // Detalhamento "Onde e o que foi afetado" (Detalhamento.gs). Fica aqui e não só no Detalhamento.gs: lá o registro
+  // dependia da ordem dos arquivos, e o clasp push (ordem alfabética) pôs o Detalhamento antes do Meses (16/12/2026).
+  obterDetalhamentoIncidentes:    { mesclar: "mesclarDetalhamento_",    fontes: ["URL_PLANILHA_DAILY"] }
 };
+
+// ANÁLISE DE ICs (página Incidentes): obterHtmlAnaliseIcs() está em AnaliseIcs.gs (faz parte do Daily NCC desde 21/12/2026).
 
 // Chamado pelo front (JS.html → chamarBackend)
 function obterDadosPainel(nome, mes) {
@@ -427,6 +432,7 @@ function mesclarCsat_(rs) {
   return { sucesso: true, enviadas: env, respondidas: resp, promotores: prom, neutros: s("neutros"), detratores: s("detratores"),
            csat: resp ? prom / resp * 100 : null, responseRate: env ? resp / env * 100 : null, notas: notas,
            semanas: [].concat.apply([], rs.map(function (r) { return r.semanas || []; })),
+           comentariosDetratores: [].concat.apply([], rs.map(function (r) { return r.comentariosDetratores || []; })),
            periodoTexto: periodos.length ? periodos[0].split(" a ")[0] + " a " + periodos[periodos.length - 1].split(" a ").pop() : "",
            cabecalhos: rs[0].cabecalhos || [], linhas: linhas.slice(0, LIMITE_LINHAS_MODAL), totalLinhas: linhas.length, aba: rs[0].aba };
 }

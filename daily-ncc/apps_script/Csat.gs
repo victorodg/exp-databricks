@@ -139,7 +139,54 @@ function _dataBrCsat_(t) {
 
 // { enquetes: { "#C-0179": { protocolo, enviado, nota, notaTexto, responsavelTexto, nome } }, arquivos: [...] }
 // Sem as conversas com Motivo Fechamento "Teste NCC".
+// A pasta fica no Meu Drive de quem exporta, e a conta da atualização automática não a abre. Por isso o gatilho de hora
+// em hora (sincronizarServiceNow → sincronizarCsat) copia as enquetes para a Matriz, usada quando a pasta não abre.
+// A cópia não leva o nome de quem respondeu. Datas gravadas como texto para o fuso da planilha não mexer nelas.
+var ABA_COPIA_CSAT_ = "CSAT_EXPORTACOES";
 function lerEnquetesNovasCsat_() {
+  try { return _lerPastaCsat_(); }
+  catch (e) {
+    var copia = _lerCopiaCsat_();
+    if (copia) return copia;
+    throw e;
+  }
+}
+
+function _lerCopiaCsat_() {
+  var ss = abrirMatriz_(), aba = ss && ss.getSheetByName(ABA_COPIA_CSAT_);
+  if (!aba || aba.getLastRow() < 2) return null;
+  var enquetes = {}, arquivos = [];
+  aba.getRange(2, 1, aba.getLastRow() - 1, 7).getDisplayValues().forEach(function (l) {
+    if (l[5]) arquivos.push(l[5]);
+    if (!l[0]) return;
+    var d = l[1].match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/);
+    enquetes[l[0]] = { protocolo: l[0], enviado: d ? new Date(+d[1], d[2] - 1, +d[3], +d[4], +d[5], +d[6]) : null,
+                       nota: l[2] === "" ? null : Number(l[2]), notaTexto: l[3], responsavelTexto: l[4], comentario: l[6], nome: "" };
+  });
+  return { enquetes: enquetes, arquivos: arquivos };
+}
+
+function sincronizarCsat() {
+  var pasta = _lerPastaCsat_(), tz = Session.getScriptTimeZone();
+  var linhas = Object.keys(pasta.enquetes).sort().map(function (k, i) {
+    var p = pasta.enquetes[k];
+    return [p.protocolo, p.enviado ? Utilities.formatDate(p.enviado, tz, "yyyy-MM-dd HH:mm:ss") : "",
+            p.nota === null ? "" : String(p.nota), p.notaTexto, p.responsavelTexto, pasta.arquivos[i] || "", p.comentario || ""];
+  });
+  if (!linhas.length) throw new Error("nenhuma enquete nos CSVs da pasta; a cópia anterior foi mantida");
+  var aba = _garantirAba_(abrirMatriz_(), ABA_COPIA_CSAT_, ["Protocolo", "Enviado em", "Nota", "Nota (texto)", "Responsável", "Arquivos lidos", "Comentário"]);
+  var faltam = linhas.length + 1 - aba.getMaxRows();
+  if (faltam > 0) aba.insertRowsAfter(aba.getMaxRows(), faltam);
+  aba.getRange(2, 1, linhas.length, 7).setNumberFormat("@").setValues(linhas);
+  var sobra = aba.getLastRow() - linhas.length - 1;
+  if (sobra > 0) aba.getRange(linhas.length + 2, 1, sobra, 7).clearContent();
+  var lida = _lerCopiaCsat_();
+  var respondidas = Object.keys(lida.enquetes).filter(function (k) { return lida.enquetes[k].nota !== null; }).length;
+  Logger.log("[C-SAT] " + linhas.length + " enquetes copiadas para a aba " + ABA_COPIA_CSAT_ + " · lidas de volta: " +
+    Object.keys(lida.enquetes).length + " · respondidas: " + respondidas);
+}
+
+function _lerPastaCsat_() {
   var pesquisas = _csvsCsat_("pesquisas"), conversas = _csvsCsat_("conversas");
   var arquivos = pesquisas.concat(conversas).map(function (a) { return a.nome; });
   if (!pesquisas.length) return { enquetes: {}, arquivos: arquivos };
@@ -155,14 +202,15 @@ function lerEnquetesNovasCsat_() {
   var porProt = {};
   pesquisas.forEach(function (a) {
     var cab = (a.linhas[0] || []).map(_normCsat_), c = function (nome) { return cab.indexOf(nome); };
-    var cEnv = c("ENVIADO EM"), cProt = c("PROTOCOLO"), cNota = c("NOTA"), cResp = c("RESPONSAVEL"), cNome = c("NOME");
+    var cEnv = c("ENVIADO EM"), cProt = c("PROTOCOLO"), cNota = c("NOTA"), cResp = c("RESPONSAVEL"), cNome = c("NOME"), cCom = c("COMENTARIO");
     if (cProt === -1 || cEnv === -1 || cNota === -1) throw new Error("Exportação " + a.nome + ": cabeçalho sem Protocolo / Enviado em / Nota.");
     a.linhas.slice(1).forEach(function (l) {
       var prot = String(l[cProt] || "").trim(); if (!prot) return;
       var n = parseInt(prot.replace(/\D/g, ""), 10);
       if (String(motivo[n] || "").indexOf("TESTE") !== -1) { delete porProt[prot]; return; } // Teste NCC
       porProt[prot] = { protocolo: prot, enviado: _dataBrCsat_(l[cEnv]), nota: _notaCsat_(l[cNota]), notaTexto: _corrigirTextoCsat_(l[cNota]),
-                        responsavelTexto: cResp === -1 ? "" : _corrigirTextoCsat_(l[cResp]), nome: cNome === -1 ? "" : _normCsat_(l[cNome]) };
+                        responsavelTexto: cResp === -1 ? "" : _corrigirTextoCsat_(l[cResp]), nome: cNome === -1 ? "" : _normCsat_(l[cNome]),
+                        comentario: cCom === -1 ? "" : _corrigirTextoCsat_(l[cCom]) };
     });
   });
   return { enquetes: porProt, arquivos: arquivos };
@@ -186,7 +234,7 @@ function obterDadosCsat() {
     var enq = lerEnquetesCsat_(), mal = lerMalasiaCsat_();
     var fmt = function (d, f) { return Utilities.formatDate(d, tz, f); };
     var env = 0, resp = 0, prom = 0, neu = 0, det = 0, notas = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-    var semanas = {}, linhas = [], dMin = null, dMax = null;
+    var semanas = {}, linhas = [], dMin = null, dMax = null, listaDetratores = [];
 
     // Desde 28/10/2026 valem as exportações novas (pasta CSAT_PASTA_EXPORTACOES); antes, Enquete Malasia + BASE MALASIA
     var novas = { enquetes: {}, arquivos: [] };
@@ -219,7 +267,8 @@ function obterDadosCsat() {
       var s = semanas[chave] || (semanas[chave] = { chave: chave, de: fmt(de, "dd/MM"), ate: fmt(ate, "dd/MM"), mes: fmt(de, "MM/yyyy"),
                                                      numero: Math.floor((de.getDate() + iniMes.getDay() - 1) / 7) + 1, enviadas: 0, respondidas: 0, promotores: 0 });
       s.enviadas++; if (p.nota !== null) { s.respondidas++; if (p.nota >= 4) s.promotores++; }
-      linhas.push([p.protocolo, fmt(p.enviado, "dd/MM/yyyy HH:mm"), p.responsavelTexto || "", p.notaTexto || "Não respondido", classe]);
+      linhas.push([p.protocolo, fmt(p.enviado, "dd/MM/yyyy HH:mm"), p.notaTexto || "Não respondido", classe]); // sem o nome do responsável
+      if (p.nota !== null && p.nota <= 2) listaDetratores.push({ protocolo: p.protocolo, enviado: fmt(p.enviado, "dd/MM/yyyy HH:mm"), nota: p.notaTexto, comentario: p.comentario || "" });
     });
 
     var listaSemanas = Object.keys(semanas).sort().map(function (k) { return semanas[k]; });
@@ -233,9 +282,9 @@ function obterDadosCsat() {
       sucesso: true, enviadas: env, respondidas: resp, promotores: prom, neutros: neu, detratores: det,
       csat: resp ? prom / resp * 100 : null, responseRate: env ? resp / env * 100 : null,
       notas: [5, 4, 3, 2, 1].map(function (n) { return { nota: n, nome: CSAT_NOMES_NOTA_[n], valor: notas[n] }; }),
-      semanas: listaSemanas,
+      semanas: listaSemanas, comentariosDetratores: listaDetratores.slice(0, 200),
       periodoTexto: dMin ? fmt(dMin, "dd/MM/yyyy") + " a " + fmt(dMax, "dd/MM/yyyy") : "",
-      cabecalhos: ["Protocolo", "Enviado em", "Responsável", "Nota", "Classificação"],
+      cabecalhos: ["Protocolo", "Enviado em", "Nota", "Classificação"],
       linhas: linhas.slice(0, LIMITE_LINHAS_MODAL), totalLinhas: linhas.length,
       aba: corte ? "Enquete Malasia + BASE MALASIA até 27/10/2026 · exportações da Central desde 28/10 (" + novas.arquivos.join(", ") + ")"
                  : "Enquete Malasia (Base) + BASE MALASIA"

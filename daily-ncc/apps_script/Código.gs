@@ -81,6 +81,20 @@ var INC_TOTAL_COLUNAS     = 53;  // lemos até coluna BA inclusive
 // Só na fonte IC + SEV 3 (posições extras, além das 53 da RegistroINC)
 var INC_COL_EXPURGADO     = 53;  // IC + SEV 3 › K — Expurgado? (Sim = dentro da meta, igual ao retroativo)
 var INC_COL_NUMERO        = 54;  // IC + SEV 3 › A — número do INC (na RegistroINC fica vazio → usa "L" + linha)
+var INC_COL_VIOLADO       = 55;  // IC + SEV 3 › L — Violado? (Sim/Não), marcado pela Melhoria Contínua NCC
+// Desde dez/2026 a coluna "Violado?" decide o SLA quando preenchida (pedido de 17/12/2026): "Não" = dentro da meta,
+// "Sim" = violado (retroativo/expurgado continuam dentro). Vazia → regra do horário (Envio 1º Comunicado − Definição ≤ 30 min).
+// Meses anteriores seguem só a regra do horário (os Books fechados não mudam).
+var INC_VIOLADO_MANUAL_DESDE_ = new Date(2026, 11, 1);
+
+// "SIM" | "NAO" | "" — valor da coluna Violado? que vale para o incidente (só a partir de INC_VIOLADO_MANUAL_DESDE_)
+function _violadoManualInc_(linha, dtAbertura) {
+  if (!dtAbertura || dtAbertura < INC_VIOLADO_MANUAL_DESDE_) return "";
+  var n = _normalizarTextoInc(linha[INC_COL_VIOLADO]);
+  if (n === "SIM" || n === "SI" || n === "S") return "SIM";
+  if (n === "NAO" || n === "NO" || n === "N") return "NAO";
+  return "";
+}
 
 // ===================================================================================
 // FONTE IC + SEV 3 (Daily do mês) — cada linha vira um "molde" com as MESMAS posições da RegistroINC,
@@ -109,14 +123,14 @@ function _lerIcSev3ComoRegistroInc_(cfg) {
   var ultCol = Math.max(18, Math.min(aba.getLastColumn(), 30));
   var cab = aba.getRange(1, 1, 1, ultCol).getDisplayValues()[0].map(_normalizarTextoInc);
   var achar = function (re, padrao) { for (var c = 0; c < cab.length; c++) if (re.test(cab[c])) return c; return padrao; };
-  var cOrigem = achar(/^ORIGEM/, 14), cOfensor = achar(/^OCASIONADO POR MUDAN/, 17);
-  var brutos = ultima >= 2 ? aba.getRange(2, 1, ultima - 1, Math.max(18, cOrigem + 1, cOfensor + 1)).getValues() : []; // A..R (ou até o ofensor)
+  var cOrigem = achar(/^ORIGEM/, 14), cOfensor = achar(/^OCASIONADO POR MUDAN/, 17), cViolado = achar(/^VIOLADO/, -1);
+  var brutos = ultima >= 2 ? aba.getRange(2, 1, ultima - 1, Math.max(18, cOrigem + 1, cOfensor + 1, cViolado + 1)).getValues() : []; // A..R (ou até o ofensor)
   var fuso = planilha.getSpreadsheetTimeZone();
   var hora = function (v) { return _horarioDaPlanilhaInc_(v, fuso); };
   var dados = [];
   brutos.forEach(function (l) {
     if (!String(l[0] || "").trim() && !String(l[4] || "").trim()) return; // linha vazia
-    var m = new Array(INC_COL_NUMERO + 1);
+    var m = new Array(INC_COL_VIOLADO + 1);
     for (var k = 0; k < m.length; k++) m[k] = "";
     m[INC_COL_NUMERO]      = String(l[0] || "").trim();
     m[INC_COL_SEVERIDADE]  = l[4];
@@ -129,6 +143,7 @@ function _lerIcSev3ComoRegistroInc_(cfg) {
     m[INC_COL_EXPURGADO]   = l[10];
     m[INC_COL_ORIGEM]      = l[cOrigem];
     m[INC_COL_OFENSOR]     = l[cOfensor];
+    m[INC_COL_VIOLADO]     = cViolado >= 0 ? l[cViolado] : "";
     dados.push(m);
   });
   return { dados: dados, linhaInicio: 2, fonte: "Daily › " + nomeAba };
@@ -212,6 +227,22 @@ function _formatarMinutosDoDia(minutos) {
 // - Fim com data real (a coluna BA guarda data+hora, mesmo exibindo só a data): diferença direta (aceita > 24h).
 // - Fim só com hora (Date de 1899) ou texto "HH:mm": usa a data do início; se ficar antes do início, +1 dia.
 // - "Retroativo", vazio ou fim antes do início → null (fica fora da média).
+// - Ano ou mês digitado errado no fim (antes do início ou mais de 31 dias depois): ver _corrigirFimDigitado_.
+// A aba IC + SEV 3 é regravada toda manhã a partir do Chat, então o erro precisa ser tratado aqui.
+function _corrigirFimDigitado_(inicio, fim) {
+  var DIA = 86400000, dif = fim.getTime() - inicio.getTime();
+  if (dif >= 0 && dif <= 31 * DIA) return fim;
+  // Mesmo dia, poucas horas antes do início: não é ano/mês errado.
+  if (dif < 0 && -dif < DIA) return fim;
+  var ano = inicio.getFullYear(), tentativas = [[ano, fim.getMonth()], [ano + 1, fim.getMonth()], [ano, inicio.getMonth()]];
+  for (var i = 0; i < tentativas.length; i++) {
+    var c = new Date(tentativas[i][0], tentativas[i][1], fim.getDate(), fim.getHours(), fim.getMinutes(), fim.getSeconds());
+    var d = c.getTime() - inicio.getTime();
+    if (d >= 0 && d <= 7 * DIA) return c;
+  }
+  return null;
+}
+
 function _calcularMttrMinutos(inicio, valorFim) {
   if (!inicio) return null;
   var fim = null;
@@ -230,6 +261,7 @@ function _calcularMttrMinutos(inicio, valorFim) {
       if (min !== null) fim = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate(), 0, Math.round(min));
     }
   }
+  if (fim) fim = _corrigirFimDigitado_(inicio, fim);
   if (!fim) return null;
   var minutos = (fim.getTime() - inicio.getTime()) / 60000;
   if (minutos < 0 && !(valorFim instanceof Date && valorFim.getFullYear() > 1900)) minutos += 1440; // só hora: virou o dia
@@ -275,9 +307,10 @@ function _registrarSlaSev3Inc(linha, dtAbertura, numeroLinha, acumulado) {
   var dtDefImpacto = _converterDataInc(linha[INC_COL_DEF_IMPACTO]);
   var dtComunicado = _converterDataInc(linha[INC_COL_COMUNICADO]);
   var slaMinutos = dtDefImpacto && dtComunicado ? (dtComunicado.getTime() - dtDefImpacto.getTime()) / 60000 : null;
-  if (!isRetroativo && !isExpurgado && slaMinutos === null) return;
+  var violadoManual = _violadoManualInc_(linha, dtAbertura);
+  if (!isRetroativo && !isExpurgado && !violadoManual && slaMinutos === null) return;
 
-  var dentro = isRetroativo || isExpurgado || slaMinutos <= 30;
+  var dentro = isRetroativo || isExpurgado || (violadoManual ? violadoManual === "NAO" : slaMinutos <= 30);
   acumulado.totalSla++;
   if (dentro) acumulado.dentroSla++;
 
@@ -291,7 +324,7 @@ function _registrarSlaSev3Inc(linha, dtAbertura, numeroLinha, acumulado) {
     origem:      origem,
     retroativoJ: isRetroativo ? "SIM" : "NÃO",
     ofensor:     "-",
-    sla:         isRetroativo ? "Dentro da Meta (Retroativo)" : isExpurgado ? "Dentro da Meta (Expurgado)" : (dentro ? "Dentro da Meta" : "Violado"),
+    sla:         isRetroativo ? "Dentro da Meta (Retroativo)" : isExpurgado ? "Dentro da Meta (Expurgado)" : (dentro ? (violadoManual ? "Dentro da Meta (Violado? Não)" : "Dentro da Meta") : "Violado"),
     slaMinutos:  slaMinutos !== null ? slaMinutos.toFixed(1) : "-",
     horaAbertura: _formatarDataHoraInc(dtAbertura),
     horaEncerramento: "-",
@@ -422,8 +455,10 @@ function obterDadosGraficoDiario() {
       // Regra: retroativo (Col R) → sempre Dentro da Meta, mesmo sem horários em AV/AZ ("Retroativo").
       //        não retroativo → AZ − AV ≤ 30 min = Dentro da Meta; > 30 min = Violado.
       if (dtDefImpacto && dtComunicado) slaMinutos = (dtComunicado.getTime() - dtDefImpacto.getTime()) / 60000;
+      // Desde dez/2026: coluna "Violado?" preenchida decide (ver INC_VIOLADO_MANUAL_DESDE_)
+      var violadoManual = _violadoManualInc_(linha, dtAbertura);
 
-      if (isRetroativo || isExpurgado || slaMinutos !== null) {
+      if (isRetroativo || isExpurgado || violadoManual || slaMinutos !== null) {
         slaInfo.totalSla++;
 
         if (isRetroativo) {
@@ -432,6 +467,13 @@ function obterDadosGraficoDiario() {
         } else if (isExpurgado) {
           slaDentro = true;
           statusSla = "Dentro da Meta (Expurgado)";
+        } else if (violadoManual === "NAO") {
+          slaDentro = true;
+          statusSla = "Dentro da Meta (Violado? Não)";
+        } else if (violadoManual === "SIM") {
+          slaDentro = false;
+          statusSla = "Violado";
+          contViolados++;
         } else if (slaMinutos <= 30) {
           slaDentro = true;
           statusSla = "Dentro da Meta";
@@ -453,8 +495,9 @@ function obterDadosGraficoDiario() {
         if (slaDentro) agrupadoPorDia[rotuloDia].slaDentro++;
 
         // Faixa do gráfico "Tempo até o 1º comunicado" (mesma regra acima)
-        if (isRetroativo || isExpurgado) duracaoBuckets["Retroativo"]++; // expurgado à mão também fica fora das faixas de violação
-        else if (slaMinutos <= 30)      duracaoBuckets["Até 30 min"]++;
+        if (isRetroativo || isExpurgado || violadoManual === "NAO") duracaoBuckets["Retroativo"]++; // expurgado ou "Violado? Não" à mão também ficam fora das faixas de violação
+        else if (slaMinutos === null)   duracaoBuckets["> 240 min"]++; // "Violado? Sim" sem os horários
+        else if (slaMinutos <= 30)      duracaoBuckets[violadoManual === "SIM" ? "31-60 min" : "Até 30 min"]++;
         else if (slaMinutos <= 60)      duracaoBuckets["31-60 min"]++;
         else if (slaMinutos <= 120)     duracaoBuckets["61-120 min"]++;
         else if (slaMinutos <= 240)     duracaoBuckets["121-240 min"]++;
@@ -2234,7 +2277,51 @@ var CENARIOS_RELATORIO_ALERTAS_ = { evitados: ["SIM", "SIM"], wr_sem_acao: ["SIM
 // "ServiceNow - incidentes" do drive compartilhado. Colunas number, priority, assignment_group (o ServiceNow grava em
 // Windows-1252). Lê todos os CSVs da pasta; chamado repetido → vale o arquivo atualizado por último.
 var PASTA_SERVICENOW_NOME_ = "ServiceNow - incidentes";
+// A conta do gatilho do painel não enxerga a pasta: sem ela, vale a cópia da aba SNOW_ALERTAS da Matriz,
+// gravada por sincronizarServiceNow() numa conta com acesso à pasta (11/12/2026).
+var ABA_COPIA_SERVICENOW_ = "SNOW_ALERTAS";
+var _snowMemo_ = null; // uma leitura por execução: são os alertas do ano inteiro
 function _incidentesServiceNow_() {
+  if (_snowMemo_) return _snowMemo_;
+  try { _snowMemo_ = _lerPastaServiceNow_(); }
+  catch (e) {
+    _snowMemo_ = _lerCopiaServiceNow_();
+    if (!_snowMemo_) throw e;
+  }
+  return _snowMemo_;
+}
+function _lerCopiaServiceNow_() {
+  var ss = abrirMatriz_(), aba = ss && ss.getSheetByName(ABA_COPIA_SERVICENOW_);
+  if (!aba || aba.getLastRow() < 2) return null;
+  var mapa = {}, atualizado = null;
+  aba.getRange(2, 1, aba.getLastRow() - 1, 4).getValues().forEach(function (l) {
+    if (!l[0]) return;
+    mapa[l[0]] = { prioridade: l[1], grupo: l[2] };
+    if (l[3] instanceof Date && (!atualizado || l[3] > atualizado)) atualizado = l[3];
+  });
+  return { mapa: mapa, atualizado: atualizado };
+}
+function sincronizarServiceNow() {
+  try { sincronizarCsat(); } catch (eCsat) { Logger.log("[C-SAT] cópia não atualizada: " + eCsat.message); }
+  var snow = _lerPastaServiceNow_();
+  var linhas = Object.keys(snow.mapa).sort().map(function (n) { return [n, snow.mapa[n].prioridade, snow.mapa[n].grupo, snow.atualizado]; });
+  if (!linhas.length) throw new Error("nenhum chamado nos CSVs da pasta; a cópia anterior foi mantida");
+  var antes = _lerCopiaServiceNow_();
+  if (antes && antes.atualizado && Math.abs(antes.atualizado - snow.atualizado) < 1000 && Object.keys(antes.mapa).length === linhas.length) {
+    Logger.log("[ServiceNow] sem exportação nova: a cópia já tem " + linhas.length + " chamados.");
+    return;
+  }
+  var aba = _garantirAba_(abrirMatriz_(), ABA_COPIA_SERVICENOW_, ["Chamado", "Prioridade", "Grupo de Atribuição", "Exportado em"]);
+  var faltam = linhas.length + 1 - aba.getMaxRows();
+  if (faltam > 0) aba.insertRowsAfter(aba.getMaxRows(), faltam);
+  aba.getRange(2, 1, linhas.length, 4).setValues(linhas);
+  var sobra = aba.getLastRow() - linhas.length - 1;
+  if (sobra > 0) aba.getRange(linhas.length + 2, 1, sobra, 4).clearContent();
+  var lida = _lerCopiaServiceNow_();
+  Logger.log("[ServiceNow] " + linhas.length + " chamados copiados para a aba " + ABA_COPIA_SERVICENOW_ + " · lidos de volta: " +
+    Object.keys(lida.mapa).length + " · exportado em " + lida.atualizado);
+}
+function _lerPastaServiceNow_() {
   var pastas = DriveApp.getFoldersByName(PASTA_SERVICENOW_NOME_);
   if (!pastas.hasNext()) throw new Error("pasta '" + PASTA_SERVICENOW_NOME_ + "' não encontrada no Drive");
   var it = pastas.next().getFiles(), arquivos = [];

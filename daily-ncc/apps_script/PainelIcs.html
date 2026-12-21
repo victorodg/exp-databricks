@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel de Incidentes Críticos (ICs)</title>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11/dist/index.global.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  body { font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; background: #f1f5f9; color: #0f172a; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+  .titulo-bloco { font-size: 15px; font-weight: 700; color: #0f172a; }
+  .sub-bloco { font-size: 12px; color: #64748b; }
+  .clicavel { cursor: pointer; transition: background .12s, box-shadow .12s; }
+  .clicavel:hover { background: #f8fafc; }
+  .ativo-sel { box-shadow: inset 3px 0 0 #2563eb; background: #eff6ff !important; }
+  .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+  .dd-painel { position: absolute; z-index: 40; top: calc(100% + 4px); left: 0; min-width: 270px; max-width: 380px; max-height: 340px; overflow: auto; }
+  .tabela th { position: sticky; top: 0; background: #f8fafc; z-index: 1; cursor: pointer; user-select: none; white-space: nowrap; }
+  .tabela td, .tabela th { padding: 7px 9px; border-bottom: 1px solid #eef2f7; vertical-align: top; font-size: 12px; text-align: left; }
+  .tabela tr:hover td { background: #f8fafc; }
+  .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  #toast { transition: opacity .25s, transform .25s; }
+  .barra-fundo { background: #eef2f7; border-radius: 999px; overflow: hidden; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+</style>
+</head>
+<body>
+<div class="max-w-[1500px] mx-auto px-4 md:px-6 py-5 space-y-5">
+
+  <!-- 1. Cabeçalho executivo -->
+  <header class="card px-5 py-4 flex flex-col lg:flex-row lg:items-center gap-3 justify-between" style="background:linear-gradient(120deg,#0f1d40,#1e3a8a);border:none">
+    <div>
+      <div class="text-[11px] font-semibold tracking-widest text-blue-200 uppercase">Gestão de Incidentes · NCC</div>
+      <h1 class="text-xl md:text-2xl font-extrabold text-white">Painel de Incidentes Críticos (ICs)</h1>
+      <div id="subtitulo" class="text-[12.5px] text-blue-100 mt-0.5"></div>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <span id="badgeContagem" class="px-3 py-1.5 rounded-full bg-white/15 text-white text-sm font-semibold"></span>
+      <button id="btnLimparTopo" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-sm font-medium border border-white/20">Limpar filtros</button>
+      <button id="btnCsvTopo" class="px-3 py-1.5 rounded-lg bg-white text-blue-900 hover:bg-blue-50 text-sm font-semibold">Exportar CSV</button>
+    </div>
+  </header>
+
+  <!-- 2. Filtros -->
+  <section class="card p-4 space-y-3">
+    <div id="filtros" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-9 gap-2"></div>
+    <div id="chips" class="flex flex-wrap items-center gap-2 min-h-[30px]"></div>
+  </section>
+
+  <!-- 3. KPIs -->
+  <section id="kpis" class="grid grid-cols-2 lg:grid-cols-5 gap-3"></section>
+
+  <!-- 4. Insights -->
+  <section class="rounded-2xl p-4" style="background:#0f172a">
+    <div class="flex items-center gap-2 mb-3"><span class="text-amber-300">✦</span><span class="text-white font-bold text-[15px]">Insights executivos</span><span class="text-slate-400 text-xs">recalculados com os filtros ativos</span></div>
+    <div id="insights" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3"></div>
+  </section>
+
+  <!-- 5. Radar de reincidência -->
+  <section class="card p-4 space-y-3">
+    <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-2">
+      <div>
+        <div class="titulo-bloco">Radar de Reincidência Exata · Visão Executiva Consolidada</div>
+        <div class="sub-bloco">Só pares (grupo + causa raiz) que se repetiram 2 vezes ou mais. Clique no cabeçalho ou na causa para filtrar o painel.</div>
+      </div>
+      <div id="radarVisoes" class="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs font-semibold"></div>
+    </div>
+    <div id="radarResumo"></div>
+    <div id="radarCards" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
+  </section>
+
+  <!-- 6. Ranking de tecnologias -->
+  <section class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+    <div class="card p-4" style="border-top:4px solid #2563eb">
+      <div class="titulo-bloco text-blue-700">Gerados por TI (Erros de Tecnologia)</div>
+      <div class="sub-bloco mb-2">Tecnologias / plataformas mais impactadas · fica visível mesmo com o filtro de Natureza</div>
+      <div id="rankTI"></div>
+    </div>
+    <div class="card p-4" style="border-top:4px solid #f97316">
+      <div class="titulo-bloco text-orange-600">Gerados pelo Negócio / Operação (Não Tecnologia)</div>
+      <div class="sub-bloco mb-2">Tecnologias / plataformas mais impactadas · fica visível mesmo com o filtro de Natureza</div>
+      <div id="rankNeg"></div>
+    </div>
+  </section>
+
+  <!-- 7. Recorrência -->
+  <section class="grid grid-cols-1 lg:grid-cols-5 gap-3">
+    <div class="card p-4 lg:col-span-2">
+      <div class="titulo-bloco">Sintomas recorrentes</div>
+      <div class="sub-bloco mb-2">O que parou, e de quantas causas distintas veio</div>
+      <div id="listaSintomas"></div>
+    </div>
+    <div class="card p-4 lg:col-span-3">
+      <div class="titulo-bloco">Causas raiz recorrentes × Maturidade</div>
+      <div class="sub-bloco mb-2">Top 12 causas agrupadas, quebradas por Apenas Sintoma × Causa Raiz Tratada</div>
+      <div class="relative" style="height:430px"><canvas id="chCausas"></canvas></div>
+    </div>
+  </section>
+
+  <!-- 8. Gráficos principais -->
+  <section class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+    <div class="card p-4">
+      <div class="titulo-bloco">Volume semanal por severidade</div>
+      <div class="sub-bloco mb-2">Semana ISO (segunda-feira da semana de abertura)</div>
+      <div class="relative h-72"><canvas id="chSemSev"></canvas></div>
+    </div>
+    <div class="card p-4">
+      <div class="flex items-start justify-between gap-2">
+        <div><div class="titulo-bloco">Volume semanal por natureza</div><div class="sub-bloco mb-2">Tecnologia × Não Tecnologia</div></div>
+        <div id="toggleNat" class="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs font-semibold"></div>
+      </div>
+      <div class="relative h-72"><canvas id="chSemNat"></canvas></div>
+    </div>
+    <div class="card p-4">
+      <div class="titulo-bloco">Causa raiz × Maturidade</div>
+      <div class="sub-bloco mb-2">Subcategoria empilhada por tratativa</div>
+      <div class="relative h-72"><canvas id="chSubTrat"></canvas></div>
+    </div>
+    <div class="card p-4">
+      <div class="titulo-bloco">Concentração por operação impactada</div>
+      <div class="sub-bloco mb-2">Empilhado por natureza</div>
+      <div class="relative h-72"><canvas id="chOp"></canvas></div>
+    </div>
+    <div class="card p-4">
+      <div class="titulo-bloco">Top locais / mercados impactados</div>
+      <div class="sub-bloco mb-2">Abrangência informada no registro</div>
+      <div id="rankLocais"></div>
+    </div>
+    <div class="card p-4">
+      <div class="titulo-bloco">Top origens (Não Tecnologia)</div>
+      <div class="sub-bloco mb-2">Origem informada no registro, sem o prefixo "Não -"</div>
+      <div id="rankOrigens"></div>
+    </div>
+  </section>
+
+  <!-- 9. Tabela -->
+  <section id="secLista" class="card p-4 space-y-3">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+      <div><div class="titulo-bloco">Lista detalhada de ICs</div><div id="tabInfo" class="sub-bloco"></div></div>
+      <div class="flex gap-2">
+        <input id="busca" type="search" placeholder="Buscar em todas as colunas…" class="w-72 max-w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+        <button id="btnCsv" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">Exportar CSV</button>
+      </div>
+    </div>
+    <div class="overflow-auto max-h-[640px] border border-slate-200 rounded-lg">
+      <table class="tabela w-full min-w-[1700px]"><thead id="tabCab"></thead><tbody id="tabCorpo"></tbody></table>
+    </div>
+  </section>
+
+  <footer class="text-center text-[11px] text-slate-500 pb-2" id="rodape"></footer>
+</div>
+
+<div id="toast" class="fixed bottom-5 right-5 z-50 max-w-sm px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm shadow-xl opacity-0 translate-y-2 pointer-events-none"></div>
+
+<script>
+const RAW_DATA = <?!= dados ?>;
+const META = <?!= meta ?>;
+
+// ------------------------------------------------------------------ configuração
+const DIMS = [
+  { k: "semana", label: "Semana" }, { k: "sev", label: "Severidade" }, { k: "nat", label: "Natureza" },
+  { k: "sub", label: "Subcategoria" }, { k: "op", label: "Operação Impactada" }, { k: "trat", label: "Tratativa" },
+  { k: "sint", label: "Sintoma Recorrente" }, { k: "causa", label: "Causa Raiz Recorrente" }, { k: "tec", label: "Tecnologia / Plataforma" }
+];
+const EXTRAS = { local: "Local", origemCurta: "Origem", macro: "Macroprocesso" };
+const ROTULO = Object.assign({}, ...DIMS.map(d => ({ [d.k]: d.label })), EXTRAS);
+const COR = {
+  ti: "#2563eb", neg: "#f97316", misto: "#7c3aed",
+  "SEV 0": "#b91c1c", "SEV 1": "#f59e0b", "SEV 3": "#64748b",
+  "Apenas Sintoma": "#e11d48", "Causa Raiz Tratada": "#059669", "Sem registro": "#94a3b8"
+};
+// IC da Daily sem linha na RegistroINC (sem ofensor/solução): fica fora do radar, dos rankings de causa e dos destaques.
+const SEM_REG = "Sem registro";
+const TRATS = ["Apenas Sintoma", "Causa Raiz Tratada", SEM_REG];
+const PALETA = ["#2563eb", "#f97316", "#059669", "#7c3aed", "#0891b2", "#db2777", "#ca8a04", "#475569", "#16a34a", "#dc2626", "#4f46e5", "#0d9488"];
+const F = {};
+[...DIMS.map(d => d.k), ...Object.keys(EXTRAS)].forEach(k => F[k] = new Set());
+let radarVisao = "macro", natModo = "nat", busca = "", ordem = { k: "abertura", asc: false };
+const expandido = { rankTI: false, rankNeg: false };
+
+// ------------------------------------------------------------------ utilitários
+const fmt = n => (n ?? 0).toLocaleString("pt-BR");
+const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+const pct1 = (a, b) => b ? (a / b * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "0";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const contar = (arr, k) => { const m = new Map(); arr.forEach(r => m.set(r[k], (m.get(r[k]) || 0) + 1)); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
+const ehCritico = r => r.sev === "SEV 0" || r.sev === "SEV 1";
+const SEV_ORD = { "SEV 0": 0, "SEV 1": 1, "SEV 3": 3 };
+function semanasOrdenadas(arr) { const m = new Map(); arr.forEach(r => m.set(r.semana, r.semanaOrd)); return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1])).map(e => e[0]); }
+function mediana(v) { if (!v.length) return null; const s = [...v].sort((a, b) => a - b), m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+const horas = h => h == null ? "—" : h.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " h";
+const dataBR = s => s ? s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(0, 4) + " " + s.slice(11, 16) : "";
+
+function passa(r, ignorar) {
+  for (const k in F) { if (k === ignorar) continue; const s = F[k]; if (s.size && !s.has(r[k])) return false; }
+  return true;
+}
+const filtrados = ign => RAW_DATA.filter(r => passa(r, ign));
+const algumFiltro = () => Object.values(F).some(s => s.size);
+
+function toast(msg) {
+  const t = document.getElementById("toast"); t.textContent = msg;
+  t.style.opacity = 1; t.style.transform = "translateY(0)";
+  clearTimeout(toast._t); toast._t = setTimeout(() => { t.style.opacity = 0; t.style.transform = "translateY(8px)"; }, 2400);
+}
+
+// Clique em gráfico/ranking/radar: aplica o filtro; clique de novo no mesmo elemento remove.
+function alternar(par) {
+  const pares = Object.entries(par).filter(([, v]) => v != null);
+  const ativo = pares.every(([k, v]) => F[k].size === 1 && F[k].has(v));
+  pares.forEach(([k, v]) => { F[k].clear(); if (!ativo) F[k].add(v); });
+  toast((ativo ? "Filtro removido: " : "Filtro aplicado: ") + pares.map(([k, v]) => `${ROTULO[k]} = ${v}`).join(" + "));
+  render();
+}
+const selecionado = par => Object.entries(par).every(([k, v]) => F[k].size === 1 && F[k].has(v));
+function limparTudo() { Object.values(F).forEach(s => s.clear()); toast("Todos os filtros foram removidos"); render(); }
+
+// ------------------------------------------------------------------ filtros (dropdowns)
+function valoresDim(k) {
+  if (k === "semana") return semanasOrdenadas(RAW_DATA);
+  if (k === "sev") return [...new Set(RAW_DATA.map(r => r.sev))].sort((a, b) => (SEV_ORD[a] ?? 9) - (SEV_ORD[b] ?? 9));
+  return contar(RAW_DATA, k).map(e => e[0]);
+}
+function montarFiltros() {
+  const box = document.getElementById("filtros");
+  box.innerHTML = DIMS.map(d => `
+    <div class="relative" data-dd="${d.k}">
+      <div class="text-[10.5px] font-semibold uppercase tracking-wide text-slate-500 mb-1">${d.label}</div>
+      <button class="dd-btn w-full flex items-center justify-between gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-left text-[12.5px] hover:border-blue-400">
+        <span class="dd-rot truncate">Todos</span><span class="text-slate-400">▾</span></button>
+      <div class="dd-painel card p-2 hidden">
+        <div class="flex gap-1 mb-1.5 sticky top-0 bg-white pb-1.5 border-b border-slate-100">
+          <button class="dd-todos flex-1 text-xs font-semibold py-1 rounded bg-slate-100 hover:bg-slate-200">Todos</button>
+          <button class="dd-limpar flex-1 text-xs font-semibold py-1 rounded bg-slate-100 hover:bg-slate-200">Limpar</button>
+        </div>
+        ${valoresDim(d.k).map(v => `<label class="flex items-start gap-2 px-1.5 py-1 rounded hover:bg-slate-50 text-[12.5px] cursor-pointer">
+          <input type="checkbox" class="mt-0.5 accent-blue-600" value="${esc(v)}"><span class="flex-1">${esc(v)}</span><span class="dd-n text-slate-400 text-[11px]" data-v="${esc(v)}"></span></label>`).join("")}
+      </div>
+    </div>`).join("");
+  box.querySelectorAll("[data-dd]").forEach(el => {
+    const k = el.dataset.dd, painel = el.querySelector(".dd-painel");
+    el.querySelector(".dd-btn").onclick = e => {
+      e.stopPropagation();
+      document.querySelectorAll(".dd-painel").forEach(p => { if (p !== painel) p.classList.add("hidden"); });
+      painel.classList.toggle("hidden");
+    };
+    painel.onclick = e => e.stopPropagation();
+    const todos = valoresDim(k);
+    painel.querySelectorAll("input").forEach(cb => cb.onchange = () => {
+      const marcados = [...painel.querySelectorAll("input:checked")].map(i => i.value);
+      F[k] = new Set(marcados.length === todos.length ? [] : marcados);
+      render();
+    });
+    el.querySelector(".dd-todos").onclick = () => { F[k].clear(); render(); };
+    el.querySelector(".dd-limpar").onclick = () => { F[k].clear(); render(); };
+  });
+  document.addEventListener("click", () => document.querySelectorAll(".dd-painel").forEach(p => p.classList.add("hidden")));
+}
+function atualizarFiltros() {
+  document.querySelectorAll("[data-dd]").forEach(el => {
+    const k = el.dataset.dd, s = F[k];
+    el.querySelector(".dd-rot").textContent = !s.size ? "Todos" : s.size === 1 ? [...s][0] : `${s.size} selecionados`;
+    el.querySelector(".dd-btn").classList.toggle("ring-2", s.size > 0);
+    el.querySelector(".dd-btn").classList.toggle("ring-blue-500", s.size > 0);
+    const base = filtrados(k), n = new Map(contar(base, k));
+    el.querySelectorAll("input").forEach(cb => cb.checked = !s.size || s.has(cb.value));
+    el.querySelectorAll(".dd-n").forEach(sp => sp.textContent = n.get(sp.dataset.v) || 0);
+  });
+}
+function renderChips(nLista) {
+  const chips = [];
+  for (const k in F) F[k].forEach(v => chips.push(`<span class="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full bg-blue-50 border border-blue-200 text-[12px] text-blue-900">
+      <b class="font-semibold">${ROTULO[k]}:</b> ${esc(v)}
+      <button class="chip-x w-5 h-5 rounded-full hover:bg-blue-200 text-blue-700 font-bold leading-none" data-k="${k}" data-v="${esc(v)}" title="Remover">×</button></span>`));
+  const el = document.getElementById("chips");
+  el.innerHTML = (chips.length ? chips.join("") + `<button id="chipLimpar" class="text-[12px] font-semibold text-rose-600 hover:underline ml-1">Limpar todos os filtros</button>`
+    : `<span class="text-[12px] text-slate-500">Nenhum filtro ativo · clique em qualquer gráfico, ranking ou card do radar para filtrar o painel inteiro.</span>`)
+    + `<button id="irLista" class="ml-auto text-[12px] font-semibold px-3 py-1 rounded-full bg-slate-900 text-white hover:bg-slate-700">Ir para a lista (${fmt(nLista)} ICs) ↓</button>`;
+  el.querySelectorAll(".chip-x").forEach(b => b.onclick = () => { F[b.dataset.k].delete(b.dataset.v); toast(`Filtro removido: ${ROTULO[b.dataset.k]} = ${b.dataset.v}`); render(); });
+  const lim = document.getElementById("chipLimpar"); if (lim) lim.onclick = limparTudo;
+  document.getElementById("irLista").onclick = () => document.getElementById("secLista").scrollIntoView({ behavior: "smooth" });
+}
+
+// ------------------------------------------------------------------ KPIs e insights
+function renderKpis(d) {
+  const tot = d.length, base = RAW_DATA.length;
+  const s0 = d.filter(r => r.sev === "SEV 0").length, s1 = d.filter(r => r.sev === "SEV 1").length, s3 = d.filter(r => r.sev === "SEV 3").length;
+  const ti = d.filter(r => r.nat === "Tecnologia").length, neg = tot - ti;
+  const sint = d.filter(r => r.trat === "Apenas Sintoma").length;
+  const durs = d.map(r => r.dur).filter(v => v != null);
+  const med = mediana(durs), media = durs.length ? durs.reduce((a, b) => a + b, 0) / durs.length : null;
+  const k = (titulo, valor, sub, extra = "", cor = "#0f172a") => `<div class="card p-4"><div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">${titulo}</div>
+     <div class="text-3xl font-extrabold mt-1" style="color:${cor}">${valor}</div><div class="text-[12px] text-slate-500 mt-1">${sub}</div>${extra}</div>`;
+  document.getElementById("kpis").innerHTML =
+    k("Total de ICs", fmt(tot), `${pct1(tot, base)}% da base · <b style="color:${COR["SEV 0"]}">SEV 0 ${s0}</b> • <b style="color:#b45309">SEV 1 ${s1}</b> • <b style="color:${COR["SEV 3"]}">SEV 3 ${s3}</b>`) +
+    k("Críticos (SEV 0 + SEV 1)", fmt(s0 + s1), `${pct1(s0 + s1, tot)}% do recorte`, "", COR["SEV 0"]) +
+    k("TI vs. Negócio", `<span style="color:${COR.ti}">${pct(ti, tot)}%</span> <span class="text-slate-300 text-2xl">/</span> <span style="color:${COR.neg}">${tot ? 100 - pct(ti, tot) : 0}%</span>`,
+      `${fmt(ti)} Tecnologia · ${fmt(neg)} Não Tecnologia`,
+      `<div class="flex h-2 rounded-full overflow-hidden mt-2 bg-slate-100"><div style="width:${tot ? ti / tot * 100 : 0}%;background:${COR.ti}"></div><div style="width:${tot ? neg / tot * 100 : 0}%;background:${COR.neg}"></div></div>`) +
+    k("Apenas Sintoma", fmt(sint), `${pct1(sint, tot)}% mitigados sem tratar a causa raiz`, "", COR["Apenas Sintoma"]) +
+    k("Duração mediana", horas(med), `média ${horas(media)} · ${fmt(durs.length)} ICs com duração válida`);
+}
+function topo(arr, k) { const c = contar(arr, k).filter(e => e[0] !== SEM_REG); return c.length ? { v: c[0][0], n: c[0][1] } : null; }
+function renderInsights(d) {
+  const ti = d.filter(r => r.nat === "Tecnologia"), neg = d.filter(r => r.nat !== "Tecnologia");
+  const itens = [
+    ["Maior operação impactada", topo(d, "op"), d.length, "op", null, "#60a5fa"],
+    ["Principal causa raiz", topo(d, "causa"), d.length, "causa", null, "#fbbf24"],
+    ["Top tecnologia · erros de TI", topo(ti, "tec"), ti.length, "tec", "Tecnologia", COR.ti],
+    ["Top tecnologia · erros do negócio", topo(neg, "tec"), neg.length, "tec", "Não Tecnologia", COR.neg]
+  ];
+  const el = document.getElementById("insights");
+  el.innerHTML = itens.map(([t, top, base, k, nat, cor], i) => `<div class="ins rounded-xl p-3.5 ${top ? "cursor-pointer hover:bg-white/10" : ""}" data-i="${i}" style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-left:4px solid ${cor}">
+      <div class="text-[11px] uppercase tracking-wide text-slate-400 font-semibold">${t}</div>
+      ${top ? `<div class="text-white font-bold text-[15px] mt-1 leading-snug">${esc(top.v)}</div>
+      <div class="text-slate-300 text-[12px] mt-1"><b class="text-white">${top.n}</b> ICs · ${pct(top.n, base)}% de ${base}</div>` : `<div class="text-slate-400 text-sm mt-1">Sem ICs no recorte</div>`}</div>`).join("");
+  el.querySelectorAll(".ins").forEach(c => c.onclick = () => {
+    const [, top, , k, nat] = itens[+c.dataset.i]; if (!top) return;
+    alternar(nat ? { [k]: top.v, nat } : { [k]: top.v });
+  });
+}
+
+// ------------------------------------------------------------------ radar de reincidência
+const VISOES = { macro: "Por Macroprocesso", op: "Por Tipo de Operação", local: "Por Localidade / Mercado" };
+function tagNat(rs) {
+  const ti = rs.filter(r => r.nat === "Tecnologia").length;
+  if (ti === rs.length) return `<span class="tag" style="background:#dbeafe;color:#1d4ed8">Tecnologia</span>`;
+  if (ti === 0) return `<span class="tag" style="background:#ffedd5;color:#c2410c">Não Tecnologia</span>`;
+  return `<span class="tag" style="background:#ede9fe;color:#6d28d9">Misto</span>`;
+}
+function renderRadar(d) {
+  document.getElementById("radarVisoes").innerHTML = Object.entries(VISOES).map(([k, t]) =>
+    `<button data-v="${k}" class="px-3 py-1.5 rounded-md ${k === radarVisao ? "bg-white shadow text-blue-700" : "text-slate-600 hover:text-slate-900"}">${t}</button>`).join("");
+  document.querySelectorAll("#radarVisoes button").forEach(b => b.onclick = () => { radarVisao = b.dataset.v; renderRadar(filtrados()); });
+  const dim = radarVisao, pares = new Map();
+  d.filter(r => r.causa !== SEM_REG).forEach(r => { const ch = r[dim] + "||" + r.causa; if (!pares.has(ch)) pares.set(ch, []); pares.get(ch).push(r); });
+  const grupos = new Map();
+  pares.forEach((rs, ch) => { if (rs.length < 2) return; const [g, c] = ch.split("||"); if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push({ causa: c, rs }); });
+  const lista = [...grupos.entries()].map(([g, itens]) => ({ g, itens: itens.sort((a, b) => b.rs.length - a.rs.length), rs: itens.flatMap(i => i.rs) }))
+    .sort((a, b) => b.rs.length - a.rs.length);
+  const total = lista.reduce((s, x) => s + x.rs.length, 0);
+  const maxPar = Math.max(1, ...lista.flatMap(x => x.itens.map(i => i.rs.length)));
+  const resumo = document.getElementById("radarResumo"), cards = document.getElementById("radarCards");
+  if (!lista.length) {
+    resumo.innerHTML = ""; cards.innerHTML = `<div class="text-sm text-slate-500 py-6 text-center col-span-full">Nenhuma causa raiz se repetiu 2 vezes ou mais no mesmo grupo com os filtros atuais.</div>`; return;
+  }
+  const corG = i => PALETA[i % PALETA.length];
+  resumo.innerHTML = `<div class="flex items-center justify-between text-[12px] text-slate-600 mb-1"><span><b class="text-slate-900">${fmt(total)}</b> ICs reincidentes (${pct1(total, d.length)}% do recorte) em <b class="text-slate-900">${lista.reduce((s, x) => s + x.itens.length, 0)}</b> pares grupo + causa</span></div>
+    <div class="flex h-4 rounded-full overflow-hidden">${lista.map((x, i) => `<div class="rz clicavel" data-g="${esc(x.g)}" title="${esc(x.g)}: ${x.rs.length}" style="width:${x.rs.length / total * 100}%;background:${corG(i)}"></div>`).join("")}</div>
+    <div class="flex flex-wrap gap-x-3 gap-y-1 mt-2">${lista.map((x, i) => `<button class="rz text-[11.5px] inline-flex items-center gap-1.5 hover:underline ${selecionado({ [dim]: x.g }) ? "font-bold" : ""}" data-g="${esc(x.g)}"><span class="w-2.5 h-2.5 rounded-sm" style="background:${corG(i)}"></span>${esc(x.g)} <span class="text-slate-500">${x.rs.length} · ${pct(x.rs.length, total)}%</span></button>`).join("")}</div>`;
+  resumo.querySelectorAll(".rz").forEach(b => b.onclick = () => alternar({ [dim]: b.dataset.g }));
+  // grupo com 6+ causas ocupa a largura toda; os outros vão em pares (o último sozinho também estica)
+  const grandes = [], pequenos = [];
+  lista.forEach((x, i) => (x.itens.length >= 6 ? grandes : pequenos).push({ x, i }));
+  pequenos.forEach((p, k) => p.inteiro = k === pequenos.length - 1 && pequenos.length % 2 === 1);
+  cards.innerHTML = [...grandes.map(g => ({ ...g, inteiro: true })), ...pequenos].map(({ x, i, inteiro }) => {
+    const ti = x.rs.filter(r => r.nat === "Tecnologia").length, n = x.rs.length;
+    const crit = x.rs.filter(ehCritico).length, sint = x.rs.filter(r => r.trat === "Apenas Sintoma").length;
+    const largo = x.itens.length >= 6;
+    const linhas = x.itens.map(it => {
+      const c = it.rs.filter(ehCritico).length, s = it.rs.filter(r => r.trat === "Apenas Sintoma").length;
+      const sel = selecionado({ [dim]: x.g, causa: it.causa });
+      return `<div class="rl clicavel rounded-lg px-2 py-1.5 ${sel ? "ativo-sel" : ""}" data-g="${esc(x.g)}" data-c="${esc(it.causa)}">
+        <div class="flex items-start justify-between gap-2"><span class="text-[12.5px] font-medium leading-snug">${esc(it.causa)}</span><span class="text-[13px] font-extrabold" style="color:${corG(i)}">${it.rs.length}×</span></div>
+        <div class="barra-fundo h-1.5 mt-1"><div class="h-full rounded-full" style="width:${it.rs.length / maxPar * 100}%;background:${corG(i)}"></div></div>
+        <div class="flex flex-wrap gap-1 mt-1">${tagNat(it.rs)}
+          <span class="tag" style="background:${c ? "#fee2e2" : "#f1f5f9"};color:${c ? "#b91c1c" : "#64748b"}">SEV 0/1: ${c}</span>
+          <span class="tag" style="background:${s / it.rs.length >= .5 ? "#ffe4e6" : "#dcfce7"};color:${s / it.rs.length >= .5 ? "#be123c" : "#047857"}">Sintoma ${pct(s, it.rs.length)}%</span></div></div>`;
+    }).join("");
+    return `<div class="card overflow-hidden ${inteiro ? "lg:col-span-2" : ""}" style="border-top:4px solid ${corG(i)}">
+      <div class="rh clicavel px-3.5 py-3 border-b border-slate-100 ${selecionado({ [dim]: x.g }) ? "ativo-sel" : ""}" data-g="${esc(x.g)}">
+        <div class="flex items-start justify-between gap-2"><div class="font-bold text-[14px] leading-snug">${esc(x.g)}</div>
+          <div class="text-right"><div class="text-xl font-extrabold leading-none" style="color:${corG(i)}">${n}</div><div class="text-[10.5px] text-slate-500">ICs · ${pct(n, total)}%</div></div></div>
+        <div class="flex h-1.5 rounded-full overflow-hidden mt-2 bg-slate-100"><div style="width:${ti / n * 100}%;background:${COR.ti}"></div><div style="width:${(n - ti) / n * 100}%;background:${COR.neg}"></div></div>
+        <div class="flex flex-wrap gap-x-3 text-[11px] text-slate-600 mt-1.5"><span><b style="color:${COR.ti}">TI ${pct(ti, n)}%</b> · <b style="color:${COR.neg}">Negócio ${n ? 100 - pct(ti, n) : 0}%</b></span><span>SEV 0/1: <b>${crit}</b></span><span>Sintoma: <b>${pct(sint, n)}%</b></span><span>${x.itens.length} causa${x.itens.length > 1 ? "s" : ""}</span></div>
+      </div>
+      <div class="p-2 grid ${largo ? "md:grid-cols-2" : "grid-cols-1"} gap-1">${linhas}</div></div>`;
+  }).join("");
+  cards.querySelectorAll(".rh").forEach(b => b.onclick = () => alternar({ [dim]: b.dataset.g }));
+  cards.querySelectorAll(".rl").forEach(b => b.onclick = () => alternar({ [dim]: b.dataset.g, causa: b.dataset.c }));
+}
+
+// ------------------------------------------------------------------ rankings
+function linhaRanking({ pos, nome, n, base, max, cor, extra = "", sel }) {
+  return `<div class="rk clicavel rounded-lg px-2 py-1.5 ${sel ? "ativo-sel" : ""}" data-v="${esc(nome)}">
+    <div class="flex items-center gap-2"><span class="w-7 text-[11px] font-bold text-slate-400">${pos != null ? "#" + pos : ""}</span>
+      <span class="flex-1 text-[12.5px] font-medium leading-snug">${esc(nome)}</span>
+      <span class="text-[13px] font-extrabold" style="color:${cor}">${n}</span><span class="w-11 text-right text-[11px] text-slate-500">${pct1(n, base)}%</span></div>
+    <div class="flex items-center gap-2 mt-1 ${pos != null ? "pl-9" : ""}"><div class="barra-fundo h-1.5 flex-1"><div class="h-full rounded-full" style="width:${n / max * 100}%;background:${cor}"></div></div>${extra}</div></div>`;
+}
+function renderRankTec(id, d, nat, cor) {
+  const rs = d.filter(r => r.nat === nat), c = contar(rs, "tec").filter(e => e[0] !== SEM_REG), el = document.getElementById(id);
+  if (!c.length) { el.innerHTML = `<div class="text-sm text-slate-500 py-4 text-center">Sem ICs desta natureza no recorte.</div>`; return; }
+  const mostrar = expandido[id] ? c : c.slice(0, 10), max = c[0][1];
+  el.innerHTML = `<div class="text-[11.5px] text-slate-500 mb-1">${fmt(rs.length)} ICs · ${c.length} tecnologias</div>` + mostrar.map(([t, n], i) => {
+    const g = rs.filter(r => r.tec === t), crit = g.filter(ehCritico).length, s = g.filter(r => r.trat === "Apenas Sintoma").length;
+    return linhaRanking({ pos: i + 1, nome: t, n, base: rs.length, max, cor, sel: selecionado({ tec: t, nat }),
+      extra: `<span class="tag" style="background:${crit ? "#fee2e2" : "#f1f5f9"};color:${crit ? "#b91c1c" : "#64748b"}">SEV 0/1: ${crit}</span><span class="tag" style="background:#f1f5f9;color:#475569">Sintoma ${pct(s, n)}%</span>` });
+  }).join("") + (c.length > 10 ? `<button class="exp mt-2 text-[12px] font-semibold hover:underline" style="color:${cor}">${expandido[id] ? "Mostrar só o Top 10 ▲" : `Ver todas as ${c.length} tecnologias ▼`}</button>` : "");
+  el.querySelectorAll(".rk").forEach(b => b.onclick = () => alternar({ tec: b.dataset.v, nat }));
+  const ex = el.querySelector(".exp"); if (ex) ex.onclick = () => { expandido[id] = !expandido[id]; renderRankTec(id, filtrados("nat"), nat, cor); };
+}
+function renderRankSimples(id, rs, k, cor, limite = 10) {
+  const c = contar(rs, k), el = document.getElementById(id);
+  if (!c.length) { el.innerHTML = `<div class="text-sm text-slate-500 py-4 text-center">Sem ICs no recorte.</div>`; return; }
+  el.innerHTML = c.slice(0, limite).map(([v, n], i) => linhaRanking({ pos: i + 1, nome: v, n, base: rs.length, max: c[0][1], cor, sel: selecionado({ [k]: v }),
+    extra: `<span class="tag" style="background:#f1f5f9;color:#475569">SEV 0/1: ${rs.filter(r => r[k] === v && ehCritico(r)).length}</span>` })).join("");
+  el.querySelectorAll(".rk").forEach(b => b.onclick = () => alternar({ [k]: b.dataset.v }));
+}
+function renderSintomas(d) {
+  const c = contar(d, "sint"), el = document.getElementById("listaSintomas");
+  if (!c.length) { el.innerHTML = `<div class="text-sm text-slate-500 py-4 text-center">Sem ICs no recorte.</div>`; return; }
+  el.innerHTML = c.map(([v, n], i) => {
+    const rs = d.filter(r => r.sint === v), causas = new Set(rs.map(r => r.causa)).size;
+    return linhaRanking({ pos: i + 1, nome: v, n, base: d.length, max: c[0][1], cor: "#4f46e5", sel: selecionado({ sint: v }),
+      extra: `<span class="tag" style="background:${causas > 1 ? "#ede9fe" : "#f1f5f9"};color:${causas > 1 ? "#6d28d9" : "#64748b"}">${causas} causa${causas > 1 ? "s" : ""} distinta${causas > 1 ? "s" : ""}</span>` });
+  }).join("");
+  el.querySelectorAll(".rk").forEach(b => b.onclick = () => alternar({ sint: b.dataset.v }));
+}
+
+// ------------------------------------------------------------------ gráficos
+Chart.register(ChartDataLabels);
+Chart.defaults.font.family = "Inter, system-ui, sans-serif";
+Chart.defaults.font.size = 11;
+Chart.defaults.color = "#475569";
+const graficos = {};
+function grafico(id, cfg) {
+  if (graficos[id]) graficos[id].destroy();
+  graficos[id] = new Chart(document.getElementById(id), cfg);
+}
+// número dentro de toda parte do empilhado, mesmo pequena
+const rotulosDentro = { color: "#fff", font: { weight: 700, size: 10.5 }, display: c => c.dataset.data[c.dataIndex] > 0, formatter: v => v };
+function empilhado(id, labels, series, { horizontal = false, aoClicar, nomesLongos = false } = {}) {
+  const totais = labels.map((_, i) => series.reduce((s, x) => s + (x.data[i] || 0), 0));
+  grafico(id, {
+    type: "bar",
+    data: { labels, datasets: series.map(s => ({ ...s, borderRadius: 3, borderSkipped: false, maxBarThickness: horizontal ? 26 : 46 })) },
+    options: {
+      indexAxis: horizontal ? "y" : "x", responsive: true, maintainAspectRatio: false, animation: { duration: 250 },
+      layout: { padding: { top: horizontal ? 0 : 16, right: horizontal ? 28 : 0 } },
+      scales: {
+        x: { stacked: true, grid: { display: horizontal }, ticks: horizontal ? { precision: 0 } : { autoSkip: false, maxRotation: 40, callback: function (v) { const l = this.getLabelForValue(v); return nomesLongos && l.length > 22 ? l.slice(0, 21) + "…" : l; } } },
+        y: { stacked: true, grid: { display: !horizontal }, ticks: horizontal ? { autoSkip: false, callback: function (v) { return quebrar(this.getLabelForValue(v), 30); } } : { precision: 0 } }
+      },
+      plugins: {
+        legend: { position: "bottom", labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true } },
+        tooltip: { callbacks: { footer: it => `Total: ${totais[it[0].dataIndex]}` } },
+        datalabels: rotulosDentro
+      },
+      onClick: (e, els, ch) => { if (!els.length) return; const el = els[0]; aoClicar(labels[el.index], ch.data.datasets[el.datasetIndex].serie); },
+      onHover: (e, els) => { e.native.target.style.cursor = els.length ? "pointer" : "default"; }
+    },
+    plugins: [{ id: "totais", afterDatasetsDraw(ch) {
+      const { ctx } = ch; ctx.save(); ctx.font = "700 11px Inter, sans-serif"; ctx.fillStyle = "#0f172a";
+      const metas = ch.data.datasets.map((_, i) => ch.getDatasetMeta(i)).filter(m => !m.hidden);
+      labels.forEach((_, i) => {
+        const t = metas.reduce((s, m) => s + (ch.data.datasets[m.index].data[i] || 0), 0); if (!t) return;
+        const top = metas.map(m => m.data[i]).filter(Boolean);
+        if (horizontal) { const x = Math.max(...top.map(b => b.x)); ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(t, x + 5, top[0].y); }
+        else { const y = Math.min(...top.map(b => b.y)); ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.fillText(t, top[0].x, y - 3); }
+      });
+      ctx.restore();
+    } }]
+  });
+}
+// rótulo longo em até 2 linhas (o eixo do gráfico horizontal não corta o começo do nome)
+function quebrar(t, n) {
+  if (t.length <= n) return t;
+  const p = t.split(" "), l = [""];
+  p.forEach(w => { if ((l[l.length - 1] + " " + w).trim().length > n && l.length < 2) l.push(w); else l[l.length - 1] = (l[l.length - 1] + " " + w).trim(); });
+  return l.map(x => x.length > n + 8 ? x.slice(0, n + 7) + "…" : x);
+}
+function serie(label, data, cor, valor) { return { label, data, backgroundColor: cor, serie: valor ?? label }; }
+function renderGraficos(d) {
+  const sems = semanasOrdenadas(d);
+  const cont = (rs, cond) => rs.filter(cond).length;
+  empilhado("chSemSev", sems, ["SEV 0", "SEV 1", "SEV 3"].map(s => serie(s, sems.map(w => cont(d, r => r.semana === w && r.sev === s)), COR[s])),
+    { aoClicar: (w, s) => alternar({ semana: w, sev: s }) });
+
+  document.getElementById("toggleNat").innerHTML = [["nat", "Natureza"], ["natsev", "Natureza × Sev"]].map(([k, t]) =>
+    `<button data-m="${k}" class="px-2.5 py-1 rounded-md ${k === natModo ? "bg-white shadow text-blue-700" : "text-slate-600"}">${t}</button>`).join("");
+  document.querySelectorAll("#toggleNat button").forEach(b => b.onclick = () => { natModo = b.dataset.m; renderGraficos(filtrados()); });
+  if (natModo === "nat") {
+    empilhado("chSemNat", sems, [serie("Tecnologia", sems.map(w => cont(d, r => r.semana === w && r.nat === "Tecnologia")), COR.ti),
+      serie("Não Tecnologia", sems.map(w => cont(d, r => r.semana === w && r.nat === "Não Tecnologia")), COR.neg)],
+      { aoClicar: (w, n) => alternar({ semana: w, nat: n }) });
+  } else {
+    const cores = { "Tecnologia|SEV 0": "#1e3a8a", "Tecnologia|SEV 1": "#2563eb", "Tecnologia|SEV 3": "#93c5fd", "Não Tecnologia|SEV 0": "#9a3412", "Não Tecnologia|SEV 1": "#f97316", "Não Tecnologia|SEV 3": "#fdba74" };
+    empilhado("chSemNat", sems, Object.keys(cores).map(ch => { const [n, s] = ch.split("|");
+      return serie(`${n === "Tecnologia" ? "TI" : "Negócio"} · ${s}`, sems.map(w => cont(d, r => r.semana === w && r.nat === n && r.sev === s)), cores[ch], ch); }),
+      { aoClicar: (w, ch) => { const [n, s] = ch.split("|"); alternar({ semana: w, nat: n, sev: s }); } });
+  }
+
+  const subs = ["Erro Sistêmico", "Erro de Infraestrutura", "Falha Operacional", "Falha Processual"].filter(s => d.some(r => r.sub === s));
+  empilhado("chSubTrat", subs, TRATS.filter(t => d.some(r => r.trat === t)).map(t => serie(t, subs.map(s => cont(d, r => r.sub === s && r.trat === t)), COR[t])),
+    { aoClicar: (s, t) => alternar({ sub: s, trat: t }) });
+
+  const ops = contar(d, "op").map(e => e[0]);
+  empilhado("chOp", ops, [serie("Tecnologia", ops.map(o => cont(d, r => r.op === o && r.nat === "Tecnologia")), COR.ti),
+    serie("Não Tecnologia", ops.map(o => cont(d, r => r.op === o && r.nat === "Não Tecnologia")), COR.neg)],
+    { aoClicar: (o, n) => alternar({ op: o, nat: n }), nomesLongos: true });
+
+  const causas = contar(d, "causa").filter(e => e[0] !== SEM_REG).slice(0, 12).map(e => e[0]);
+  empilhado("chCausas", causas, TRATS.filter(t => d.some(r => r.trat === t && causas.includes(r.causa))).map(t => serie(t, causas.map(c => cont(d, r => r.causa === c && r.trat === t)), COR[t])),
+    { horizontal: true, aoClicar: (c, t) => alternar({ causa: c, trat: t }) });
+}
+
+// ------------------------------------------------------------------ tabela e CSV
+const COLS = [
+  { k: "inc", t: "Chamado", w: 95 }, { k: "sev", t: "Sev.", w: 55 }, { k: "abertura", t: "Abertura", w: 115, f: dataBR },
+  { k: "dur", t: "Duração", w: 70, f: horas }, { k: "local", t: "Local / Mercado", w: 150 }, { k: "titulo", t: "Título", w: 140 },
+  { k: "nat", t: "Natureza", w: 95 }, { k: "sub", t: "Subcategoria", w: 120 }, { k: "op", t: "Operação Impactada", w: 135 },
+  { k: "trat", t: "Tratativa", w: 105 }, { k: "tec", t: "Tecnologia / Plataforma", w: 160 }, { k: "sint", t: "Sintoma", w: 160 },
+  { k: "causa", t: "Causa Raiz Agrupada", w: 180 }, { k: "ofensor", t: "Ofensor", w: 230 }, { k: "solucao", t: "Solução Aplicada", w: 230 }
+];
+function linhasTabela(d) {
+  const b = busca.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  let rs = b ? d.filter(r => Object.values(r).join(" ").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(b)) : d.slice();
+  const { k, asc } = ordem;
+  rs.sort((a, c) => { let x = a[k], y = c[k]; if (k === "sev") { x = SEV_ORD[x]; y = SEV_ORD[y]; }
+    if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * (asc ? 1 : -1); });
+  return rs;
+}
+function renderTabela(d) {
+  const rs = linhasTabela(d);
+  document.getElementById("tabInfo").textContent = `${fmt(rs.length)} de ${fmt(RAW_DATA.length)} ICs${busca ? " · busca: “" + busca + "”" : ""} · clique no cabeçalho para ordenar`;
+  document.getElementById("tabCab").innerHTML = "<tr>" + COLS.map(c => `<th data-k="${c.k}" style="min-width:${c.w}px">${c.t} <span class="text-blue-600">${ordem.k === c.k ? (ordem.asc ? "▲" : "▼") : ""}</span></th>`).join("") + "</tr>";
+  document.querySelectorAll("#tabCab th").forEach(th => th.onclick = () => { const k = th.dataset.k; ordem = { k, asc: ordem.k === k ? !ordem.asc : true }; renderTabela(filtrados()); });
+  const corSev = { "SEV 0": "background:#fee2e2;color:#b91c1c", "SEV 1": "background:#fef3c7;color:#b45309", "SEV 3": "background:#f1f5f9;color:#475569" };
+  document.getElementById("tabCorpo").innerHTML = rs.map(r => "<tr>" + COLS.map(c => {
+    const v = c.f ? c.f(r[c.k]) : r[c.k];
+    if (c.k === "sev") return `<td><span class="tag" style="${corSev[v] || ""}">${esc(v)}</span></td>`;
+    if (c.k === "nat") return `<td><span class="tag" style="background:${v === "Tecnologia" ? "#dbeafe;color:#1d4ed8" : "#ffedd5;color:#c2410c"}">${esc(v)}</span></td>`;
+    if (c.k === "trat") return `<td><span class="tag" style="background:${v === "Apenas Sintoma" ? "#ffe4e6;color:#be123c" : v === SEM_REG ? "#f1f5f9;color:#475569" : "#dcfce7;color:#047857"}">${esc(v)}</span></td>`;
+    if (c.k === "inc") return `<td class="font-semibold whitespace-nowrap">${esc(v)}</td>`;
+    if (c.k === "abertura" || c.k === "dur") return `<td class="whitespace-nowrap">${esc(v)}</td>`;
+    return `<td><div class="clamp" title="${esc(v)}">${esc(v)}</div></td>`;
+  }).join("") + "</tr>").join("") || `<tr><td colspan="${COLS.length}" class="text-center text-slate-500 py-6">Nenhum IC com os filtros e a busca atuais.</td></tr>`;
+}
+function exportarCsv() {
+  const rs = linhasTabela(filtrados());
+  const cols = [["inc", "Chamado"], ["sev", "Severidade"], ["mes", "Mês"], ["semana", "Semana"], ["abertura", "Definição do INC"], ["encerramento", "Hora de Encerramento"],
+    ["dur", "Duração (Horas)"], ["titulo", "Título do Incidente"], ["local", "Abrangência"], ["origem", "Origem"], ["nat", "Natureza"], ["sub", "Subcategoria"],
+    ["op", "Operação Impactada"], ["macro", "Macroprocesso"], ["trat", "Tratativa"], ["tec", "Tecnologia / Plataforma"], ["sint", "Sintoma Recorrente"],
+    ["causa", "Causa Raiz Agrupada"], ["impacto", "Impacto"], ["ofensor", "Ofensor"], ["solucao", "Solução Aplicada"]];
+  const cel = v => { if (v == null) return ""; if (typeof v === "number") v = v.toLocaleString("pt-BR"); v = String(v); return /[;"\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const txt = "﻿" + [cols.map(c => c[1]).join(";"), ...rs.map(r => cols.map(c => cel(c[0] === "abertura" || c[0] === "encerramento" ? dataBR(r[c[0]]) : r[c[0]])).join(";"))].join("\r\n");
+  const blob = new Blob([txt], { type: "text/csv;charset=utf-8" }), a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = `ics_recorte_${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(`CSV exportado com ${rs.length} ICs`);
+}
+
+// ------------------------------------------------------------------ render geral
+function render() {
+  const d = filtrados();
+  document.getElementById("badgeContagem").textContent = `${fmt(d.length)} de ${fmt(RAW_DATA.length)} ICs`;
+  atualizarFiltros();
+  renderChips(linhasTabela(d).length);
+  renderKpis(d); renderInsights(d); renderRadar(d);
+  const semNat = filtrados("nat");
+  renderRankTec("rankTI", semNat, "Tecnologia", COR.ti); renderRankTec("rankNeg", semNat, "Não Tecnologia", COR.neg);
+  renderSintomas(d); renderGraficos(d);
+  renderRankSimples("rankLocais", d, "local", "#0891b2");
+  renderRankSimples("rankOrigens", d.filter(r => r.nat === "Não Tecnologia"), "origemCurta", COR.neg);
+  renderTabela(d);
+}
+document.getElementById("subtitulo").textContent = `${META.periodo || ""} · SEV 0, SEV 1 e SEV 3 · fonte: ${META.fonte || ""}`;
+document.getElementById("rodape").textContent = `Dados de ${META.gerado_em || ""}${META.nota ? " (" + META.nota + ")" : ""} · ${RAW_DATA.length} ICs · classificação automática (natureza pela Origem; demais dimensões por regras de texto no Título, Impacto, Ofensor e Solução)`;
+document.getElementById("btnLimparTopo").onclick = limparTudo;
+document.getElementById("btnCsvTopo").onclick = exportarCsv;
+document.getElementById("btnCsv").onclick = exportarCsv;
+document.getElementById("busca").oninput = e => { busca = e.target.value; const d = filtrados(); renderTabela(d); renderChips(linhasTabela(d).length); };
+montarFiltros();
+render();
+</script>
+</body>
+</html>

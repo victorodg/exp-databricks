@@ -10,7 +10,7 @@ preparar mudanças; o que for alterado aqui precisa ser colado no editor e publi
   OURO_INDICADORES sem acúmulo), 40 (25/11 15:14, origem Negócio, SLA Resposta
   opcional, teste de mês), 39 (14:53, painel volta a abrir pelo cache), 38 (14:12, gráfico único Alertas por Dia), 37 (13:25, revisão dos modais), 36 (13:00, filtro por coluna nos modais), 35 (12:47, Dia/Semana/Mês), 34 (12:35, lista
   de meses alinhada à esquerda), 33 (12:32, seleção de vários meses) e 32 (17/11/2026). O editor pode ter mudanças ainda não publicadas.
-- `atualizar_80x20.ipynb` + `apps_script_80x20/`: atualização automática do 80x20 (seção "80x20 automático" abaixo).
+- `atualizar_80x20_e_ServiceNow.ipynb` + `apps_script_80x20/`: atualização automática do 80x20 (seção "80x20 automático" abaixo).
 
 ## 80x20 automático (26/11/2026)
 
@@ -24,7 +24,13 @@ Faz a rotina diária da nota do vault `Sustentação/80x20.md` sem copiar e cola
 | 4. Gravar | Apps Script (`apps_script_80x20/Carga8020.gs`, gatilho de 5 em 5 min) | Na planilha do mês (`PLANILHAS_CALCULOS` no notebook): A:R da `BASE 80X20` e da `SEM MASSIVAS` pela API do Sheets com `RAW` (texto continua texto, nada vira fórmula ou data), limpa as linhas que sobrarem, estende as fórmulas S:AE / S:AA pela linha 2 (R1C1) e lança os Dallas que faltam na `BASE EXPURGOS 80x20`. Não grava nada se a carga tiver 10% menos linhas que a aba ou se a linha 2 não tiver todas as fórmulas. |
 | 5. Conferir | notebook | Lê `8020_resultado_<id>.json` (tabelas das duas abas `CALCULOS 80X20 C/ EXPURGOS`) e confere cada dia: total da aba = incidentes do script − Dallas expurgados daquele dia. |
 
-**Rodar (todo dia útil):** abrir `daily-ncc/atualizar_80x20.ipynb` e *Run All*. Leva uns 5 a 10 min, a maior parte esperando o gatilho.
+**Alertas do ServiceNow (10/12/2026):** o mesmo *Run All* exporta os incidentes do mês abertos pela "Integração Dynatrace"
+(`number`, `opened_at`, `priority`, `assignment_group`, `state`) para `ServiceNow - incidentes\incident_alertas_AAAA-MM.csv`,
+de onde a Gestão de Alertas lê Prioridade e Grupo de Atribuição. Um arquivo por mês, regravado a cada execução; com
+`SO_PREPARAR = True` ele fica só em `saida_8020`. Teste de 10/12: 744 incidentes, incluindo os 705 da exportação manual.
+O notebook chamava-se `atualizar_80x20.ipynb`.
+
+**Rodar (todo dia útil):** abrir `daily-ncc/atualizar_80x20_e_ServiceNow.ipynb` e *Run All*. Leva uns 5 a 10 min, a maior parte esperando o gatilho.
 
 **Instalação do Apps Script (uma vez, com a conta Natura):**
 1. https://script.google.com › **Novo projeto** › renomear para "80x20 - carga automática".
@@ -72,6 +78,28 @@ textos longos como texto, vazio continua vazio.
 | 6. Base filtrável | O campo "Filtrar registros" tinha sido tirado do modal (o FAQ ainda falava dele). O modal mostra no máximo 3.000 linhas (`LIMITE_LINHAS_MODAL`) e só o recorte do card clicado. **Feito em 25/11/2026:** filtro por coluna em todo modal (ver abaixo). |
 
 ## Mudanças feitas a partir desta pasta
+
+### Detalhamento dos incidentes e Análise de ICs no Firefox (16/12/2026, versão 66)
+
+- **Detalhamento "Onde e o que foi afetado"** (Críticos e SEV 3): `obterDetalhamentoIncidentes` passou a estar
+  direto na lista `PAINEL_MESES_` do `Meses.gs`. Antes era registrado pelo `Detalhamento.gs`, o que só funcionava
+  se ele rodasse depois do `Meses.gs`; o `clasp push` grava os arquivos em ordem alfabética e invertia isso.
+- **Análise de ICs:** o servidor do Daily busca o HTML do app de ICs (`obterHtmlAnaliseIcs` no `Meses.gs`,
+  `/exec?formato=html` com o token de quem abre o Daily) e a página põe esse HTML no iframe por `srcdoc`. O iframe
+  direto no `/exec` não abria no Firefox (o login do Google não aparece dentro de outro site).
+- Conferido no `/dev` e no `/exec`: o detalhamento aparece em Críticos e SEV 3; a Análise de ICs abre com 129 ICs e
+  filtra pelo clique.
+
+### Análise de ICs na página Incidentes (16/12/2026, versão 65)
+
+- Terceira opção no seletor da página Incidentes ("Incidentes Críticos" · "SEV 3" · "Análise de ICs"), alvo
+  `mudarPagina('icsanalise')`. Mostra num iframe o `/exec` do app "Painel de ICs - Google Sites"
+  (`logic-local/painel-ics`), carregado só no primeiro clique (`#frame-ics-analise`, `data-src`).
+- `JS.html`: `titulos.icsanalise`, `TIMES_PAGINA.icsanalise`, `VISAO_INC` em `mudarPagina` e três visões em
+  `mostrarVisaoIncidentes`. `Index.html`: botão e `#visao-inc-analise`.
+- Conferido no `/dev` e no `/exec`: a visão abre com 129 ICs; Incidentes Críticos e SEV 3 seguem iguais.
+- A versão 65 publicou junto o `CentralIntegracao.gs` que já estava salvo no editor (usa UrlFetchApp: cada pessoa vê
+  uma vez a tela de permissão do Google).
 
 ### Seleção de vários meses no filtro (25/11/2026)
 
@@ -970,3 +998,57 @@ SLA de Changes, relatório de alertas e Exportar publicados na versão 54 (10/12
 
 Textos do FAQ (`Index.html`) e da ajuda do MTTR (`JS.html`) passam a citar a aba IC + SEV 3 da Daily (SLA do SEV 3,
 retroativo, MTTR de G até I). Publicado na versão 57 e conferido no link oficial.
+
+### Gestão de Alertas: sem os quadros Prioridade e Grupo de Atribuição (10/12/2026)
+
+A pedido, os dois quadros saíram da página (`Page_Alertas.html` e `JS.html`). As colunas Prioridade e Grupo de Atribuição
+continuam no relatório do dia (conferido no `/dev`, 08/12). Publicado na versão 58 e conferido no `/exec`.
+
+### Gestão de Alertas: quadros Prioridade e Grupo de Atribuição de volta (11/12/2026)
+
+A conta do gatilho do painel não enxerga a pasta "ServiceNow - incidentes" (log: "pasta não encontrada no Drive").
+`sincronizarServiceNow()` (`Código.gs`), rodada numa conta com acesso à pasta, copia os CSVs para a aba `SNOW_ALERTAS`
+da Matriz; sem a pasta, o painel lê essa aba. Primeira cópia: 831 chamados, exportação de 11/12 08:31.
+
+Publicado na versão 59. Continuidade: gatilho de hora em hora de `sincronizarServiceNow` (conta do Victor);
+`exportar_alertas_servicenow.py` exporta o mês corrente (ou os meses passados como argumento) e pede login quando a
+sessão do ServiceNow expira. Os 12 meses de 2026 foram exportados em 11/12 (32.076 chamados) e os quadros preenchidos
+com `preencherDistribuicoesAlertasHistorico()` (`Etl.gs`), sem recalcular os outros números. Outubro conferido no `/exec`.
+
+Exportação diária: tarefa agendada `exportar-alertas-servicenow` no app do Claude, 8h45 (11/12/2026).
+
+### MTTR com data de fim digitada errada (11/12/2026)
+
+A aba IC + SEV 3 é regravada toda manhã a partir do Chat, então corrigir a célula não dura (INC1281004 com fim em 2029
+levava o MTTR a mais de mil horas). `_corrigirFimDigitado_` (`Código.gs`): fim antes do início ou mais de 31 dias depois
+usa o ano/mês do início; se não couber em 7 dias, o incidente fica fora da média.
+
+Publicado na versão 60 e conferido no `/exec` com o botão Atualizar (MTTR Geral 3h22).
+
+### C-SAT lido pela atualização automática (11/12/2026)
+
+A pasta das exportações fica no Meu Drive de quem exporta e a conta do gatilho não a abre. `sincronizarCsat()`
+(`Csat.gs`, chamada pelo gatilho de hora em hora de `sincronizarServiceNow`) copia as enquetes, sem o nome de quem
+respondeu, para a aba `CSAT_EXPORTACOES` da Matriz; `lerEnquetesNovasCsat_` usa a cópia quando a pasta não abre.
+Primeira cópia: 68 enquetes, 29 respondidas.
+
+Publicado na versão 61 (11/12/2026 13:01).
+
+### C-SAT sem o nome do responsável (11/12/2026)
+
+Coluna Responsável retirada da lista do C-SAT (Csat.gs, filtro do modal em JS.html) e dos meses gravados com
+`removerResponsavelCsatHistorico()` (Etl.gs). Publicado na versão 62.
+
+### FAQ do Total de Interações (14/12/2026)
+
+O FAQ (`Index.html`) e o guia de Resultados Gerais (`JS.html`) diziam "soma dos 5 cards". Agora listam as 8 bases da
+soma do código (Críticos, SEV 3, ECABs, Priorizações, Requisições, Changes, 80x20 com massivas e Gestão de Alertas).
+Editor conferido por hash antes e depois. Publicado na versão 63 (14/12/2026 15:30) e conferido no `/exec`.
+
+### C-SAT: comentários dos detratores (14/12/2026)
+
+Nova caixa "Comentários dos Detratores" na página C-SAT (notas 1 e 2, com o texto da coluna Comentário das exportações do yapt). Csat.gs (lista + cópia na aba CSAT_EXPORTACOES, coluna G), Meses.gs (todos os meses), JS.html, Page_Csat.html; meses gravados preenchidos com `preencherComentariosCsatHistorico()` (Etl.gs). Código salvo no editor; publicado na versão 64. Nas exportações de 14/12 a coluna Comentário veio vazia em todas as linhas.
+
+## Análise de ICs dentro do Daily NCC (21/12/2026)
+
+A página Incidentes › Análise de ICs deixou de depender do app separado "Painel de ICs". O código agora está no projeto do Daily NCC: `AnaliseIcs.gs` (leitura, regras de classificação, cache de 60 min, `obterHtmlAnaliseIcs`, `atualizarAnaliseIcs`) e `PainelIcs.html` (a página). Jan–out/2026 vêm do Registro de Incidentes legado; nov em diante, da Daily do mês (cadastro de fontes do Daily NCC, sem lista fixa para mexer todo mês) + Incidentes_Atual_V2. 848 ICs em 21/12. O link "Abrir em tela cheia" foi retirado. Falta publicar a nova versão.

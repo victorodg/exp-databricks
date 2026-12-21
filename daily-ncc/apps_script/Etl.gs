@@ -1053,6 +1053,97 @@ function _regravarPacotes_(ss, porMes, execucao) {
   _gravarIndicadoresMatriz_(ss, todos);
 }
 
+// Preenche os quadros de distribuição da Gestão de Alertas (fornecedor, aplicações, prioridade e grupo) nos meses já
+// gravados, sem recalcular os outros números do mês. Rodar pelo editor depois de exportar meses antigos do ServiceNow.
+function preencherDistribuicoesAlertasHistorico() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(240000)) throw new Error("O ETL está rodando; tente de novo em alguns minutos.");
+  try {
+    CacheService.getScriptCache().remove(MATRIZ_CACHE_FONTES_);
+    _fontesMemo_ = null; _matrizMemo_ = null; _bookMemo_ = null;
+    var ss = abrirMatriz_(), pacotes = _lerPacotesMatriz_(ss), porMes = {}, feitos = [];
+    mesesDisponiveis().forEach(function (mes) {
+      if (!pacotes[mes]) return;
+      var p = _descomprimirPacote_(pacotes[mes].b64);
+      if (!p || !p.dados) return;
+      porMes[mes] = p;
+      var ga = p.dados.obterDadosAlertas;
+      if (!ga || ga.sucesso === false) { feitos.push(mes + ": sem dados de alertas no pacote"); return; }
+      try {
+        definirMesPainel_(mes);
+        var d = obterDistribuicoesAlertas_();
+        if (d.sucesso !== true) { feitos.push(mes + ": " + d.mensagem); return; }
+        ga.distribuicoes = d;
+        feitos.push(mes + ": " + d.chamadosComSnow + " de " + d.chamados + " chamados com ServiceNow");
+      } catch (e) { feitos.push(mes + ": ERRO " + (e.message || e)); }
+    });
+    _regravarPacotes_(ss, porMes, "servicenow");
+    Logger.log("Distribuições de alertas:\n   " + feitos.join("\n   "));
+    return feitos;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Preenche a lista de detratores (com comentário) nos meses já gravados, sem recalcular o resto (pedido de 14/12/2026).
+function preencherComentariosCsatHistorico() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(240000)) throw new Error("O ETL está rodando; tente de novo em alguns minutos.");
+  try {
+    CacheService.getScriptCache().remove(MATRIZ_CACHE_FONTES_);
+    _fontesMemo_ = null; _matrizMemo_ = null; _bookMemo_ = null;
+    var ss = abrirMatriz_(), pacotes = _lerPacotesMatriz_(ss), porMes = {}, feitos = [];
+    mesesDisponiveis().forEach(function (mes) {
+      if (!pacotes[mes]) return;
+      var p = _descomprimirPacote_(pacotes[mes].b64);
+      if (!p || !p.dados) return;
+      porMes[mes] = p;
+      var cs = p.dados.obterDadosCsat;
+      if (!cs || cs.sucesso === false) return;
+      try {
+        definirMesPainel_(mes);
+        var r = obterDadosCsat();
+        if (r.sucesso !== true) { feitos.push(mes + ": " + r.mensagem); return; }
+        cs.comentariosDetratores = r.comentariosDetratores || [];
+        feitos.push(mes + ": " + cs.comentariosDetratores.length + " detratores, " +
+          cs.comentariosDetratores.filter(function (x) { return x.comentario; }).length + " com comentário");
+      } catch (e) { feitos.push(mes + ": ERRO " + (e.message || e)); }
+    });
+    _regravarPacotes_(ss, porMes, "csat-comentarios");
+    Logger.log("C-SAT, comentários dos detratores:\n   " + feitos.join("\n   "));
+    return feitos;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Tira a coluna "Responsável" da lista do C-SAT nos meses já gravados, sem recalcular nada (pedido de 11/12/2026).
+function removerResponsavelCsatHistorico() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(240000)) throw new Error("O ETL está rodando; tente de novo em alguns minutos.");
+  try {
+    CacheService.getScriptCache().remove(MATRIZ_CACHE_FONTES_);
+    _fontesMemo_ = null; _matrizMemo_ = null; _bookMemo_ = null;
+    var ss = abrirMatriz_(), pacotes = _lerPacotesMatriz_(ss), porMes = {}, feitos = [];
+    mesesDisponiveis().forEach(function (mes) {
+      if (!pacotes[mes]) return;
+      var p = _descomprimirPacote_(pacotes[mes].b64);
+      if (!p || !p.dados) return;
+      porMes[mes] = p;
+      var cs = p.dados.obterDadosCsat, i = cs && cs.cabecalhos ? cs.cabecalhos.indexOf("Responsável") : -1;
+      if (i === -1) return;
+      cs.cabecalhos.splice(i, 1);
+      (cs.linhas || []).forEach(function (l) { l.splice(i, 1); });
+      feitos.push(mes + ": " + (cs.linhas || []).length + " linhas");
+    });
+    _regravarPacotes_(ss, porMes, "csat-sem-responsavel");
+    Logger.log("C-SAT sem a coluna Responsável:\n   " + feitos.join("\n   "));
+    return feitos;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 // Reaplica a regra das massivas (chamado com 2+ filhos, 26/11/2026) nos meses já gravados, relendo só a BASE 80X20
 // de cada mês. Mês com massivas lançadas à mão na CFG_FONTES (ex.: out/2026) fica como está. Rodar pelo editor.
 function recalcularMassivasHistorico() {

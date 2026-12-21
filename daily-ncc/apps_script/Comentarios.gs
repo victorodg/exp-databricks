@@ -9,7 +9,7 @@
 // ===================================================================================
 
 var COMENTARIOS_CABECALHO_ = ["Comentário", "Nome do usuário", "Data", "Campo de inclusão"];
-var COMENTARIOS_PAGINAS_ = ["80x20"];          // páginas que aceitam comentário (MVP)
+var COMENTARIOS_PAGINAS_ = ["80x20", "C-SAT"]; // páginas que aceitam comentário · C-SAT: avaliação de cada detrator ("C-SAT › Detrator #C-0227"), desde 17/12/2026
 var COMENTARIOS_MAX_CARACTERES_ = 1000;
 
 function _abaComentarios_() {

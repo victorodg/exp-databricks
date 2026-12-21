@@ -291,7 +291,9 @@
       </section>
 
       <!-- Incidentes Críticos e SEV 3 na mesma página, com seletor de visão igual ao Com/Sem massivas do 80x20.
-           Cada botão chama mudarPagina('incidentes' | 'sev3'): o título, o modo TV e a "próxima página" seguem a visão. -->
+           Cada botão chama mudarPagina('incidentes' | 'sev3' | 'icsanalise'): o título, o modo TV e a "próxima página" seguem a visão.
+           "Análise de ICs" (16/12/2026) abre o app "Painel de ICs - Google Sites" (projeto próprio) num iframe, carregado
+           só no primeiro clique. -->
       <section id="page-incidentes" class="page-section">
         <section class="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div>
@@ -301,6 +303,7 @@
           <div class="inline-flex items-center p-1 bg-slate-100 border border-slate-200 rounded-lg">
             <button data-visao-inc="criticos" onclick="mudarPagina('incidentes')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm">Incidentes Críticos</button>
             <button data-visao-inc="sev3" onclick="mudarPagina('sev3')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition-all text-slate-500 hover:text-slate-800">SEV 3</button>
+            <button data-visao-inc="analise" onclick="mudarPagina('icsanalise')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition-all text-slate-500 hover:text-slate-800">Análise de ICs</button>
           </div>
         </section>
         <div id="visao-inc-criticos">
@@ -310,6 +313,14 @@
         <div id="visao-inc-sev3" style="display:none">
           <?!= include('Page_SEV3'); ?>
           <div data-historico="sev3" style="display:none"></div>
+        </div>
+        <div id="visao-inc-analise" style="display:none">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <p class="text-[11px] text-slate-500">Janeiro a dezembro de 2026 (Registro de Incidentes legado até outubro, V2 e Daily de novembro em diante), com filtros próprios (o filtro de meses do topo não se aplica a esta visão). Atualiza a cada 60 min.</p>
+          </div>
+          <p id="aviso-ics-analise" class="text-xs text-slate-500 mb-2" style="display:none"></p>
+          <iframe id="frame-ics-analise" title="Análise de Incidentes Críticos"
+                  class="w-full rounded-xl border border-slate-200 bg-white" style="height:calc(100vh - 190px);min-height:720px"></iframe>
         </div>
       </section>
 
@@ -450,7 +461,7 @@
 
         <details class="faq-item">
           <summary>O que é o "Total de Interações" do banner?</summary>
-          <p>É a soma dos 5 cards de Resultados Gerais: <strong>Incidentes Críticos + SEV 3 + Alertas + Requisições + Changes</strong>. Ele só aparece depois que os 5 números carregam.</p>
+          <p>É a soma de todas as bases do painel: <strong>Incidentes Críticos (SEV 0 e 1) + SEV 3 + ECABs + Priorizações + Requisições + Changes + 80x20 (N1 + N2, com massivas) + Gestão de Alertas</strong>. Resposta e Resoluções, C-SAT e Análise de Tempo ficam fora. A 80x20 repete parte dos incidentes e das requisições. Passe o mouse no número para ver quanto veio de cada base; um <strong>*</strong> indica que alguma base ainda está carregando ou deu erro.</p>
         </details>
 
         <details class="faq-item">

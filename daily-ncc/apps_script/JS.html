@@ -13,6 +13,7 @@
     resultados:  { titulo: "Resultados Gerais",       sub: "Visão executiva e saúde da operação" },
     incidentes:  { titulo: "Incidentes Críticos",     sub: "Distribuição diária de SEV 0 e SEV 1" },
     sev3:        { titulo: "SEV 3",                   sub: "Detalhamento de incidentes SEV 3" },
+    icsanalise:  { titulo: "Análise de ICs",          sub: "Reincidência, causas raiz e tecnologias dos incidentes críticos" },
     ecabs:       { titulo: "ECABs",                   sub: "Distribuição dos ECABs por tipo e por dia" }, // "e oferta de serviço" saiu com o quadro oculto (17/12/2026)
     analisetempo:     { titulo: "Análise de Tempo",             sub: "Mediana do tempo entre a resposta de acionamento e o marco zero" },
     priorizacoes:     { titulo: "Priorizações",                 sub: "Priorizações do mês por país, serviço e grupo resolvedor" },
@@ -28,7 +29,7 @@
   // painel inteiro). Para uma página ter outro dono, escreva o nome no mapa.
   var TIME_RESPONSAVEL_PADRAO = "Melhoria Contínua NCC";
   var TIMES_PAGINA = {
-    resultados: "", incidentes: "", sev3: "", ecabs: "", analisetempo: "", priorizacoes: "", requisicoes: "",
+    resultados: "", incidentes: "", sev3: "", icsanalise: "", ecabs: "", analisetempo: "", priorizacoes: "", requisicoes: "",
     changes: "", respostarresolucoes: "", p8020: "", alertas: "", csat: ""
   };
 
@@ -401,9 +402,10 @@
     var menu = document.getElementById("sidebar");
     if (menu && menu.classList.contains("open")) toggleSidebar();
     if (paginaAtual === target) return;
-    // SEV 3 é uma visão da página Incidentes Críticos (seletor no topo da página, como o Com/Sem massivas do 80x20)
-    var secao = target === "sev3" ? "incidentes" : target;
-    var mesmaSecao = paginaAtual === "sev3" && secao === "incidentes" || paginaAtual === "incidentes" && target === "sev3";
+    // SEV 3 e Análise de ICs são visões da página Incidentes Críticos (seletor no topo, como o Com/Sem massivas do 80x20)
+    var VISAO_INC = { incidentes: "criticos", sev3: "sev3", icsanalise: "analise" };
+    var secao = VISAO_INC[target] ? "incidentes" : target;
+    var mesmaSecao = !!(VISAO_INC[paginaAtual] && VISAO_INC[target]);
     paginaAtual = target;
 
     if (!mesmaSecao) {
@@ -411,7 +413,7 @@
       var sec = document.getElementById("page-" + secao);
       if (sec) sec.classList.add("active");
     }
-    if (secao === "incidentes") mostrarVisaoIncidentes(target === "sev3" ? "sev3" : "criticos");
+    if (secao === "incidentes") mostrarVisaoIncidentes(VISAO_INC[target]);
 
     document.querySelectorAll(".nav-btn").forEach(function (b) {
       b.classList.toggle("active", b.getAttribute("data-target") === secao);
@@ -429,12 +431,29 @@
     agendarSugestaoProximaPagina();
   }
 
-  // Mostra a visão "criticos" ou "sev3" da página Incidentes e marca o botão do seletor (mesmo visual do 80x20)
+  // Mostra a visão "criticos", "sev3" ou "analise" da página Incidentes e marca o botão do seletor (mesmo visual do 80x20)
   function mostrarVisaoIncidentes(v) {
-    var crit = document.getElementById("visao-inc-criticos"), sev3 = document.getElementById("visao-inc-sev3");
-    if (crit) crit.style.display = v === "sev3" ? "none" : "";
+    var crit = document.getElementById("visao-inc-criticos"), sev3 = document.getElementById("visao-inc-sev3"),
+        analise = document.getElementById("visao-inc-analise");
+    if (crit) crit.style.display = v === "criticos" ? "" : "none";
     if (sev3) sev3.style.display = v === "sev3" ? "" : "none";
-    definirTexto(["inc-visao-rotulo"], v === "sev3" ? "SEV 3" : "Críticos (SEV 0 e SEV 1)");
+    if (analise) analise.style.display = v === "analise" ? "" : "none";
+    // O app de Análise de ICs só carrega na primeira vez que a visão é aberta. O HTML vem pelo servidor do Daily
+    // (obterHtmlAnaliseIcs) e entra como srcdoc: o iframe direto no /exec é bloqueado no Firefox (16/12/2026).
+    var fr = document.getElementById("frame-ics-analise");
+    if (v === "analise" && fr && !fr.getAttribute("data-carregado")) {
+      fr.setAttribute("data-carregado", "1");
+      var aviso = document.getElementById("aviso-ics-analise");
+      if (aviso) { aviso.textContent = "Carregando a Análise de ICs…"; aviso.style.display = ""; }
+      google.script.run
+        .withSuccessHandler(function (html) { fr.srcdoc = html; if (aviso) aviso.style.display = "none"; })
+        .withFailureHandler(function (e) {
+          fr.removeAttribute("data-carregado");
+          if (aviso) aviso.textContent = "Não foi possível carregar a Análise de ICs aqui (" + (e && e.message ? e.message : e) + "). Tente de novo em instantes.";
+        })
+        .obterHtmlAnaliseIcs();
+    }
+    definirTexto(["inc-visao-rotulo"], { criticos: "Críticos (SEV 0 e SEV 1)", sev3: "SEV 3", analise: "Análise de ICs" }[v]);
     document.querySelectorAll("[data-visao-inc]").forEach(function (b) {
       var ativo = b.getAttribute("data-visao-inc") === v;
       b.className = "px-3 py-1.5 rounded-md text-xs font-semibold transition-all " + (ativo ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800");
@@ -1751,7 +1770,9 @@
   // Quadro comentável = elemento com data-comentario="<página> › <quadro>" (o texto vai para a col. D da planilha).
   // Passar o mouse mostra o balão no canto; quadro com comentário ganha o triângulo (como no Excel) e o número.
   // Backend: Comentarios.js (listarComentarios / adicionarComentario). Animações: GSAP.
-  var comentariosPorCampo = {}, cmtAberto = null, CMT_PAGINAS = ["80x20"], CMT_MAX = 1000;
+  // C-SAT: cada detrator da lista "Comentários dos Detratores" é comentável ("C-SAT › Detrator #C-0227") e mostra a
+  // avaliação do NCC embaixo do que o cliente escreveu (elemento .cmt-inline dentro do item).
+  var comentariosPorCampo = {}, cmtAberto = null, CMT_PAGINAS = ["80x20", "C-SAT"], CMT_MAX = 1000;
   var CMT_ICONE = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>';
   function animar(alvo, de, para) { if (typeof gsap !== "undefined") gsap.fromTo(alvo, de, para); }
 
@@ -1791,6 +1812,13 @@
       var campo = el.getAttribute("data-comentario"), n = (comentariosPorCampo[campo] || []).length;
       el.classList.toggle("cmt-tem", n > 0);
       var qtd = el.querySelector(".cmt-qtd"); if (qtd) qtd.innerText = n ? String(n) : "";
+      var inline = el.querySelector(".cmt-inline");
+      if (inline) inline.innerHTML = n ? (comentariosPorCampo[campo] || []).map(function (c) {
+          return '<span class="block mt-1 pl-2 border-l-2 border-indigo-300"><span class="text-[11px] font-bold text-indigo-700">Avaliação NCC · ' +
+            escaparHtml(String(c.nome || "Usuário").replace(/\s*\(.*\)$/, "")) + ' <span class="font-normal text-slate-400">(' + escaparHtml(c.data || "") + ')</span></span><br>' +
+            '<span class="text-slate-700 whitespace-pre-wrap">' + escaparHtml(c.texto) + '</span></span>';
+        }).join("") + '<button type="button" class="cmt-abrir-inline mt-1 text-[11px] font-semibold text-indigo-600 hover:underline">Editar avaliação</button>'
+        : '<button type="button" class="cmt-abrir-inline mt-1 text-[11px] font-semibold text-indigo-600 hover:underline">+ Escrever avaliação</button>';
       if (destacarCampo === campo) animar(el.querySelector(".cmt-canto"), { scale: 0, transformOrigin: "100% 0%" }, { scale: 1, duration: 0.45, ease: "back.out(2.5)" });
     });
   }
@@ -2959,6 +2987,28 @@
         'Response Rate <strong class="font-bold text-slate-900">' + escaparHtml(s.responseRate === null ? "-" : formatarPercentual(s.responseRate)) + '</strong> ' +
         '<span class="text-slate-500">(' + formatarNumero(s.respondidas) + ' de ' + formatarNumero(s.enviadas) + ')</span></span></li>';
     }).join("") + '</ul>' : '<p class="text-slate-500">Sem enquetes no período.</p>';
+    var ed = document.getElementById("csat-detratores");
+    if (ed) {
+      var dl = r.comentariosDetratores || [], comCom = dl.filter(function (x) { return x.comentario; });
+      var rs = document.getElementById("csat-detratores-resumo");
+      if (rs) rs.textContent = dl.length ? formatarNumero(dl.length) + (dl.length === 1 ? " detrator" : " detratores") + " no período · " + formatarNumero(comCom.length) + " com comentário" : "Enquetes com nota 1 ou 2 e o que o cliente escreveu";
+      var ordenados = comCom.concat(dl.filter(function (x) { return !x.comentario; }));
+      // Cada item é comentável: a avaliação do NCC (Comentarios.gs, página "C-SAT") aparece em .cmt-inline
+      ed.innerHTML = dl.length ? '<ul class="space-y-3">' + ordenados.map(function (x) {
+        return '<li class="flex items-start gap-2 pr-10" data-comentario="' + escaparHtml("C-SAT › Detrator " + x.protocolo) + '"><span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-red-500 flex-shrink-0"></span><span class="min-w-0">' +
+          '<strong class="font-bold text-slate-900">' + escaparHtml(x.protocolo) + '</strong> <span class="text-slate-500">(' + escaparHtml(x.enviado) + ' · ' + escaparHtml(x.nota) + ')</span><br>' +
+          (x.comentario ? escaparHtml(x.comentario) : '<span class="text-slate-400 italic">Sem comentário do cliente</span>') +
+          '<span class="cmt-inline block"></span></span></li>';
+      }).join("") + '</ul>' : '<p class="text-slate-500">Nenhuma nota detratora no período.</p>';
+      if (!ed.getAttribute("data-cmt-clique")) {
+        ed.setAttribute("data-cmt-clique", "1");
+        ed.addEventListener("click", function (ev) {
+          var b = ev.target.closest(".cmt-abrir-inline"); if (!b) return;
+          ev.stopPropagation(); abrirComentarios(b.closest("[data-comentario]"));
+        });
+      }
+      iniciarComentarios(); atualizarIndicadoresComentarios();
+    }
   }
   // Semana do C-SAT → período para o clique na coluna (de/ate "dd/MM", mes "MM/yyyy" do início da semana)
   function periodoSemanaCsat(s) {
@@ -2972,7 +3022,7 @@
   function abrirModalCsat(tipo) {
     var r = dadosCsatCache;
     if (!r) return exibirModal(tipo, "", [], [], "Os dados ainda estão carregando.");
-    var linhas = (r.linhas || []).filter(function (l) { return tipo === "csat_enviadas" || l[4] !== "Não respondido"; });
+    var linhas = (r.linhas || []).filter(function (l) { return tipo === "csat_enviadas" || l[l.length - 1] !== "Não respondido"; });
     var desc = "Enquete Malasia + BASE MALASIA (sem Teste NCC) · 1 linha por protocolo · mês pela data de envio";
     if (r.totalLinhas > (r.linhas || []).length) desc += " · exibindo os primeiros " + r.linhas.length + " de " + r.totalLinhas;
     exibirModal(tipo, desc, r.cabecalhos || [], linhasModalTexto(linhas));
@@ -4193,7 +4243,7 @@
       texto: "<p>Aqui ficam o <strong>FAQ</strong>, com as dúvidas mais comuns (SLA, MTTR, retroativo, 80x20, assertividade...), e este <strong>guia</strong>, que você pode refazer quando quiser.</p>" },
 
     { pagina: "resultados", alvo: "#page-resultados > div > section:nth-of-type(1)", titulo: "Saúde da Operação",
-      texto: "<p>O resumo do mês: o <strong>Total de Interações</strong> (soma dos cards Incidentes Críticos, SEV 3, Alertas, Requisições e Changes) e o horário da última <strong>Sincronização</strong> com as planilhas.</p><p>Use o botão <strong>Atualizar</strong> para buscar os dados atuais.</p>" },
+      texto: "<p>O resumo do mês: o <strong>Total de Interações</strong> (soma de todas as bases do painel: Incidentes Críticos, SEV 3, ECABs, Priorizações, Requisições, Changes, 80x20 e Gestão de Alertas; passe o mouse para ver cada parte) e o horário da última <strong>Sincronização</strong> com as planilhas.</p><p>Use o botão <strong>Atualizar</strong> para buscar os dados atuais.</p>" },
     { pagina: "resultados", alvo: "#page-resultados > div > section:nth-of-type(2)", titulo: "Cards de indicadores",
       texto: "<p>Um card por assunto: Incidentes Críticos (SEV 0 + SEV 1), SEV 3, Alertas, Requisições, Changes e a <strong>Mediana Geral</strong> da Análise de Tempo (com as medianas de SEV 0, SEV 1 e SEV 3 embaixo).</p><p>As <strong>barrinhas</strong> embaixo dos cards são as <strong>semanas do mês, de domingo a sábado</strong> — passe o mouse para ver o período e o volume.</p><p><strong>Clique em qualquer card</strong> para abrir a tabela com os registros daquele número.</p>" },
     { pagina: "resultados", alvo: "#grafico-ecab-resultados-gerais", card: true, titulo: "ECAB por Tipo",
