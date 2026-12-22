@@ -1060,3 +1060,11 @@ A lista passou a vir só do Registro de Incidentes: jan–out/2026 do arquivo le
 ### Análise de ICs: gráficos semanais (22/12/2026, versão 73)
 
 Os dois gráficos de volume semanal abrem nas últimas 12 semanas. Os botões Jan–Dez mostram as semanas do mês (contando só os ICs abertos nele). Com o filtro Semana marcado, ele prevalece.
+
+### Análise de Tempo: mediana por turno (22/12/2026, versão 74)
+
+Quando a aba de análise do mês não tem a tabela "Turno" (caso de Dez26), a mediana é calculada pela coluna Turno da aba de lançamentos do mês ("Análise Dez26 acionamento" → "Dez26").
+
+Versão 75: no quadro "Mediana por Severidade — Negócio", se a tabela tiver as colunas "Não" e "No" (digitado na origem), o painel lê "Não".
+
+Depois de publicar uma mudança de regra, rode `executarEtlAgora` (Etl.gs): o botão Atualizar do painel recalcula só para quem clicou, e o pacote que todos abrem continua o anterior até o ETL rodar.

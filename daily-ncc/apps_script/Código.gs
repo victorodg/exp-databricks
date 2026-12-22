@@ -1216,7 +1216,7 @@ function _mapearAnaliseTempo_(exibidos) {
       for (var x = c + 1; x < Math.min(nc, c + 10); x++) {
         var h = txt(l, x);
         if (h === "SIM") colSim = x;
-        else if (h === "NAO" || h === "NO") colNao = x;
+        else if (h === "NAO" || (h === "NO" && colNao < 0)) colNao = x; // com "Não" e "No" (digitado) na tabela, vale "Não"
       }
       if (k === "SEVERIDADE" && (colSim >= 0 || colNao >= 0)) {
         var titulo = txt(l - 1, c) + txt(l - 2, c) + txt(l - 1, c - 1);
@@ -1292,11 +1292,40 @@ function obterDadosAnaliseTempo() {
         return base;
       });
     });
+    // Aba sem a tabela "Turno": a mediana sai da coluna Turno da aba de lançamentos do mês ("Análise Dez26 acionamento" → "Dez26")
+    if (!Object.keys(mapa.turnos).length) _turnosDosLancamentos_(planilhaTempo, aba.getName(), resultado);
     if (resultado.naoEncontrados.length) console.warn("Análise de Tempo — não encontrados na aba " + aba.getName() + ": " + resultado.naoEncontrados.join(", "));
     return resultado;
   } catch (e) {
     return { sucesso: false, mensagem: e && e.message ? e.message : String(e) };
   }
+}
+
+// Mediana por turno calculada linha a linha (colunas "Turno" e "TEMPO ENTRE RESPOSTA DE ACIONAMENTO E MARCO ZERO")
+function _turnosDosLancamentos_(planilha, nomeAnalise, resultado) {
+  var m = String(nomeAnalise).match(/^An[áa]lise\s+(\S+)/i), aba = m ? planilha.getSheetByName(m[1]) : null;
+  if (!aba || aba.getLastRow() < 2) return;
+  var v = aba.getRange(1, 1, aba.getLastRow(), aba.getLastColumn()).getDisplayValues();
+  var cab = v[0].map(_chaveTempo_);
+  var cTurno = cab.indexOf("TURNO"), cTempo = cab.indexOf(_chaveTempo_("TEMPO ENTRE RESPOSTA DE ACIONAMENTO E MARCO ZERO"));
+  if (cTurno < 0 || cTempo < 0) return;
+  var porTurno = {};
+  v.slice(1).forEach(function (l) {
+    var min = _minutosDuracaoTempo(null, l[cTempo]), k = _chaveTempo_(l[cTurno]);
+    if (min === null || min < 0 || !k) return;
+    (porTurno[k] = porTurno[k] || []).push(min);
+  });
+  resultado.turnos = resultado.turnos.map(function (item) {
+    var x = porTurno[_chaveTempo_(item.nome)];
+    if (!x) return item;
+    x.sort(function (a, b) { return a - b; });
+    var meio = Math.floor(x.length / 2), med = x.length % 2 ? x[meio] : (x[meio - 1] + x[meio]) / 2;
+    var seg = Math.round(med * 60), dois = function (n) { return (n < 10 ? "0" : "") + n; };
+    var i = resultado.naoEncontrados.indexOf("turnos › " + item.nome);
+    if (i >= 0) resultado.naoEncontrados.splice(i, 1);
+    return { nome: item.nome, celula: aba.getName() + " (col. Turno, " + x.length + " linhas)", minutos: med,
+             texto: dois(Math.floor(seg / 3600)) + ":" + dois(Math.floor(seg / 60) % 60) + ":" + dois(seg % 60) };
+  });
 }
 
 // Conferência pelo editor: mostra no log cada célula lida pela Análise de Tempo
