@@ -103,6 +103,10 @@
 
   <!-- 8. Gráficos principais -->
   <section class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+    <div class="lg:col-span-2 flex flex-wrap items-center gap-2">
+      <span class="text-xs font-semibold text-slate-500">Semanas exibidas</span>
+      <div id="periodoSem" class="inline-flex flex-wrap rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs font-semibold"></div>
+    </div>
     <div class="card p-4">
       <div class="titulo-bloco">Volume semanal por severidade</div>
       <div class="sub-bloco mb-2">Semana ISO (segunda-feira da semana de abertura)</div>
@@ -179,7 +183,7 @@ const TRATS = ["Apenas Sintoma", "Causa Raiz Tratada", SEM_REG];
 const PALETA = ["#2563eb", "#f97316", "#059669", "#7c3aed", "#0891b2", "#db2777", "#ca8a04", "#475569", "#16a34a", "#dc2626", "#4f46e5", "#0d9488"];
 const F = {};
 [...DIMS.map(d => d.k), ...Object.keys(EXTRAS)].forEach(k => F[k] = new Set());
-let radarVisao = "macro", natModo = "nat", busca = "", ordem = { k: "abertura", asc: false };
+let radarVisao = "macro", natModo = "nat", mesSem = "", busca = "", ordem = { k: "abertura", asc: false };
 const expandido = { rankTI: false, rankNeg: false };
 
 // ------------------------------------------------------------------ utilitários
@@ -217,7 +221,7 @@ function alternar(par) {
   render();
 }
 const selecionado = par => Object.entries(par).every(([k, v]) => F[k].size === 1 && F[k].has(v));
-function limparTudo() { Object.values(F).forEach(s => s.clear()); toast("Todos os filtros foram removidos"); render(); }
+function limparTudo() { Object.values(F).forEach(s => s.clear()); mesSem = ""; toast("Todos os filtros foram removidos"); render(); }
 
 // ------------------------------------------------------------------ filtros (dropdowns)
 function valoresDim(k) {
@@ -475,23 +479,40 @@ function quebrar(t, n) {
   return l.map(x => x.length > n + 8 ? x.slice(0, n + 7) + "…" : x);
 }
 function serie(label, data, cor, valor) { return { label, data, backgroundColor: cor, serie: valor ?? label }; }
+// Gráficos semanais: últimas 12 semanas; um mês clicado mostra as semanas dele; o filtro Semana tem prioridade.
+function recorteSemanal(d) {
+  const meses = new Map();
+  [...RAW_DATA].sort((a, b) => String(a.abertura).localeCompare(String(b.abertura))).forEach(r => { if (r.mes) meses.set(r.mes, true); });
+  const porFiltro = F.semana.size > 0;
+  const botao = (m, t) => `<button data-mes="${m}" class="px-2.5 py-1 rounded-md ${!porFiltro && m === mesSem ? "bg-white shadow text-blue-700" : "text-slate-600"}">${t}</button>`;
+  const anos = new Set([...meses.keys()].map(m => m.split("/")[1]));
+  document.getElementById("periodoSem").innerHTML = botao("", "Últimas 12 semanas") +
+    [...meses.keys()].map(m => botao(m, m.slice(0, 3) + (anos.size > 1 ? "/" + m.slice(-2) : ""))).join("");
+  document.querySelectorAll("#periodoSem button").forEach(b => b.onclick = () => {
+    mesSem = b.dataset.mes;
+    if (F.semana.size) { F.semana.clear(); render(); } else renderGraficos(filtrados());
+  });
+  if (porFiltro) return { dados: d, sems: semanasOrdenadas(d) };
+  if (mesSem) { const dm = d.filter(r => r.mes === mesSem); return { dados: dm, sems: semanasOrdenadas(dm) }; }
+  return { dados: d, sems: semanasOrdenadas(RAW_DATA).slice(-12) };
+}
 function renderGraficos(d) {
-  const sems = semanasOrdenadas(d);
+  const { dados: ds, sems } = recorteSemanal(d);
   const cont = (rs, cond) => rs.filter(cond).length;
-  empilhado("chSemSev", sems, ["SEV 0", "SEV 1", "SEV 3"].map(s => serie(s, sems.map(w => cont(d, r => r.semana === w && r.sev === s)), COR[s])),
+  empilhado("chSemSev", sems, ["SEV 0", "SEV 1", "SEV 3"].map(s => serie(s, sems.map(w => cont(ds, r => r.semana === w && r.sev === s)), COR[s])),
     { aoClicar: (w, s) => alternar({ semana: w, sev: s }) });
 
   document.getElementById("toggleNat").innerHTML = [["nat", "Natureza"], ["natsev", "Natureza × Sev"]].map(([k, t]) =>
     `<button data-m="${k}" class="px-2.5 py-1 rounded-md ${k === natModo ? "bg-white shadow text-blue-700" : "text-slate-600"}">${t}</button>`).join("");
   document.querySelectorAll("#toggleNat button").forEach(b => b.onclick = () => { natModo = b.dataset.m; renderGraficos(filtrados()); });
   if (natModo === "nat") {
-    empilhado("chSemNat", sems, [serie("Tecnologia", sems.map(w => cont(d, r => r.semana === w && r.nat === "Tecnologia")), COR.ti),
-      serie("Não Tecnologia", sems.map(w => cont(d, r => r.semana === w && r.nat === "Não Tecnologia")), COR.neg)],
+    empilhado("chSemNat", sems, [serie("Tecnologia", sems.map(w => cont(ds, r => r.semana === w && r.nat === "Tecnologia")), COR.ti),
+      serie("Não Tecnologia", sems.map(w => cont(ds, r => r.semana === w && r.nat === "Não Tecnologia")), COR.neg)],
       { aoClicar: (w, n) => alternar({ semana: w, nat: n }) });
   } else {
     const cores = { "Tecnologia|SEV 0": "#1e3a8a", "Tecnologia|SEV 1": "#2563eb", "Tecnologia|SEV 3": "#93c5fd", "Não Tecnologia|SEV 0": "#9a3412", "Não Tecnologia|SEV 1": "#f97316", "Não Tecnologia|SEV 3": "#fdba74" };
     empilhado("chSemNat", sems, Object.keys(cores).map(ch => { const [n, s] = ch.split("|");
-      return serie(`${n === "Tecnologia" ? "TI" : "Negócio"} · ${s}`, sems.map(w => cont(d, r => r.semana === w && r.nat === n && r.sev === s)), cores[ch], ch); }),
+      return serie(`${n === "Tecnologia" ? "TI" : "Negócio"} · ${s}`, sems.map(w => cont(ds, r => r.semana === w && r.nat === n && r.sev === s)), cores[ch], ch); }),
       { aoClicar: (w, ch) => { const [n, s] = ch.split("|"); alternar({ semana: w, nat: n, sev: s }); } });
   }
 

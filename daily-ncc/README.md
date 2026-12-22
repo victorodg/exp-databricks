@@ -1056,3 +1056,7 @@ A página Incidentes › Análise de ICs deixou de depender do app separado "Pai
 ### Análise de ICs: fonte única = Registro de Incidentes (21/12/2026, tarde)
 
 A lista passou a vir só do Registro de Incidentes: jan–out/2026 do arquivo legado e nov/2026 em diante do Incidentes_Atual_V2 (severidade, datas, origem, impacto, ofensor e solução da própria linha). A Daily saiu da conta. Conferido com a página do Rodolfo (Sites "ics-nov-dez-2026-atual", 90 ICs de 03/11 a 06/12: SEV 0 = 42, SEV 1 = 16, SEV 3 = 32): são exatamente as 90 primeiras linhas do V2. Total no painel: 840 ICs (706 legado + 134 V2). Falta publicar a nova versão.
+
+### Análise de ICs: gráficos semanais (22/12/2026, versão 73)
+
+Os dois gráficos de volume semanal abrem nas últimas 12 semanas. Os botões Jan–Dez mostram as semanas do mês (contando só os ICs abertos nele). Com o filtro Semana marcado, ele prevalece.
