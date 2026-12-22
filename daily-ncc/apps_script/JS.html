@@ -3048,7 +3048,13 @@
   function filtroPriorAtivo() { return !!(filtrosPrior.aplicacao || filtrosPrior.localidade || filtrosPrior.servico); }
   function valoresPrior(linha, campo) {
     var v = String(linha[COL_FILTRO_PRIOR[campo]] || "");
-    return (campo === "localidade" ? v.split(",") : [v]).map(function (x) { return x.trim(); }).filter(Boolean);
+    var valores = (campo === "localidade" ? v.split(",") : [v]).map(function (x) { return x.trim(); }).filter(Boolean);
+    if (campo === "localidade") { // o país também vale: "Brasil" inclui os CDs, fábricas e hubs (col. País, linha[3])
+      var pais = String(linha[3] || "");
+      if (pais && pais !== "Mais de um país" && pais !== "(não informado)") valores.push(pais);
+      if (/bra[sz]il/i.test(v)) valores.push("Brasil");
+    }
+    return valores;
   }
   function priorizacoesFiltradas(r) {
     if (!filtroPriorAtivo()) return r;

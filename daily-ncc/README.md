@@ -83,6 +83,7 @@ textos longos como texto, vazio continua vazio.
 
 - Aplicação = col. R (Serviço), Localidade = col. C (Abrangência), Serviço afetado = col. S (Oferta de Serviço) da aba `Registro`.
 - O filtro é aplicado no navegador sobre as linhas do mês, e vale para os cards, os gráficos e a janela de detalhe da página. O Total de Interações não muda.
+- Na Localidade, a opção "Brasil" inclui as linhas de CDs, fábricas e hubs, que também continuam como opções próprias.
 - Meses fechados não têm a Oferta de Serviço no pacote; neles o filtro Serviço afetado fica sem opções.
 
 ### Aviso de D-1 e filtros da página Incidentes (22/12/2026)
