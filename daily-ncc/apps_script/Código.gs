@@ -123,6 +123,7 @@ function _lerIcSev3ComoRegistroInc_(cfg) {
   var ultCol = Math.max(18, Math.min(aba.getLastColumn(), 30));
   var cab = aba.getRange(1, 1, 1, ultCol).getDisplayValues()[0].map(_normalizarTextoInc);
   var achar = function (re, padrao) { for (var c = 0; c < cab.length; c++) if (re.test(cab[c])) return c; return padrao; };
+  var cApl = achar(/^TITULO/, -1), cLoc = achar(/^ABRANGENCIA/, -1), cServ = achar(/^SERVICO/, -1); // filtros da página Incidentes
   var cOrigem = achar(/^ORIGEM/, 14), cOfensor = achar(/^OCASIONADO POR MUDAN/, 17), cViolado = achar(/^VIOLADO/, -1);
   var brutos = ultima >= 2 ? aba.getRange(2, 1, ultima - 1, Math.max(18, cOrigem + 1, cOfensor + 1, cViolado + 1)).getValues() : []; // A..R (ou até o ofensor)
   var fuso = planilha.getSpreadsheetTimeZone();
@@ -144,9 +145,16 @@ function _lerIcSev3ComoRegistroInc_(cfg) {
     m[INC_COL_ORIGEM]      = l[cOrigem];
     m[INC_COL_OFENSOR]     = l[cOfensor];
     m[INC_COL_VIOLADO]     = cViolado >= 0 ? l[cViolado] : "";
+    m.filtros = _filtrosInc_(l, cApl, cLoc, cServ);
     dados.push(m);
   });
   return { dados: dados, linhaInicio: 2, fonte: "Daily › " + nomeAba };
+}
+
+// Aplicação (col. Título), Localidade (Abrangência) e Serviço afetado de uma linha da IC + SEV 3; coluna ausente = "".
+function _filtrosInc_(l, cApl, cLoc, cServ) {
+  var v = function (c) { return c >= 0 ? String(l[c] || "").replace(/\s+/g, " ").trim() : ""; };
+  return { aplicacao: v(cApl), localidade: v(cLoc), servico: v(cServ) };
 }
 
 // Date lida da planilha → mesma data/hora "de parede" no fuso do script (o que aparece na célula).
@@ -317,7 +325,11 @@ function _registrarSlaSev3Inc(linha, dtAbertura, numeroLinha, acumulado) {
   var origNorm = _normalizarTextoInc(linha[INC_COL_ORIGEM]);
   var origem = (origNorm === "SIM" || origNorm === "SI" || origNorm === "S" || origNorm === "TECNOLOGIA") ? "Tecnologia"
              : (origNorm.indexOf("NAO") === 0 || origNorm.indexOf("NO") === 0 || origNorm === "N" || origNorm.indexOf("NEGOCIO") === 0) ? "Negócio" : "Indefinido";
+  var f = linha.filtros || {};
   acumulado.lista.push({
+    aplicacao:   f.aplicacao || "",
+    localidade:  f.localidade || "",
+    servico:     f.servico || "",
     incidente:   linha[INC_COL_NUMERO] || ("L" + numeroLinha),
     severidade:  "SEV 3",
     data:        formatarDataSimples(dtAbertura),
@@ -522,7 +534,11 @@ function obterDadosGraficoDiario() {
       if (isOfensorChange) kpiExtras.ofensorChange++;
 
       // 9. Lista bruta (modal)
+      var f = linha.filtros || {};
       listaBruta.push({
+        aplicacao:    f.aplicacao || "",
+        localidade:   f.localidade || "",
+        servico:      f.servico || "",
         incidente:    linha[INC_COL_NUMERO] || ("L" + (linhaInicio + i)),
         severidade:   sevLimpa,
         data:         formatarDataSimples(dtAbertura),
@@ -655,6 +671,9 @@ function obterDadosSEV3() {
 
   var ultima = aba.getLastRow();
   var dados = ultima >= 2 ? aba.getRange(2, 1, ultima - 1, 15).getValues() : []; // A..O, sem o cabeçalho
+  var cab = aba.getRange(1, 1, 1, 15).getDisplayValues()[0].map(_normalizarTextoInc);
+  var coluna = function (re) { for (var c = 0; c < cab.length; c++) if (re.test(cab[c])) return c; return -1; };
+  var cApl = coluna(/^TITULO/), cLoc = coluna(/^ABRANGENCIA/), cServ = coluna(/^SERVICO/);
   var agrupadoPorDia = {};
   var contagemOrigem = {};
   var kpis = { total: 0, retroativos: 0, volumeMes: 0 };
@@ -703,7 +722,8 @@ function obterDadosSEV3() {
       contagemOrigem[rotuloOrigem] = (contagemOrigem[rotuloOrigem] || 0) + 1;
       origensTexto[origLimpa] = 1;
       contagemCategoria[categoria] = (contagemCategoria[categoria] || 0) + 1;
-      listaBrutaSev3.push({ incidente: numIncLimpo, severidade: sevLimpa, data: formatarDataSimples(dataBruta), origem: origLimpa, retroativoJ: rJLimpo, ofensor: "-" });
+      var f = _filtrosInc_(dados[i], cApl, cLoc, cServ);
+      listaBrutaSev3.push({ aplicacao: f.aplicacao, localidade: f.localidade, servico: f.servico, incidente: numIncLimpo, severidade: sevLimpa, data: formatarDataSimples(dataBruta), origem: origLimpa, retroativoJ: rJLimpo, ofensor: "-" });
     }
   }
 

@@ -209,6 +209,7 @@
             <p id="subtituloPagina" class="text-xs text-slate-500 font-medium truncate">Visão completa da operação e principais indicadores</p>
             <!-- Time responsável pela página (JS.html → TIMES_PAGINA); some quando a página não tem time -->
             <p id="timePagina" class="text-[11px] text-slate-400 font-medium truncate" style="display:none"></p>
+            <p id="avisoD1" class="text-[11px] text-amber-600 font-semibold">Dados atualizados em D-1</p>
           </div>
         </div>
 
@@ -306,6 +307,17 @@
             <button data-visao-inc="analise" onclick="mudarPagina('icsanalise')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition-all text-slate-500 hover:text-slate-800">Análise de ICs</button>
           </div>
         </section>
+        <!-- Filtros de Aplicação, Localidade e Serviço afetado (22/12/2026): valem para Críticos e SEV 3 -->
+        <div id="filtros-inc" class="flex flex-wrap items-end gap-3 mb-6 p-4 bg-white rounded-2xl border border-slate-200/90 shadow-card">
+          <label class="flex flex-col gap-1 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Aplicação
+            <select id="filtro-inc-aplicacao" onchange="filtrarIncidentes('aplicacao', this.value)" class="text-xs font-semibold normal-case text-slate-800 bg-white border border-slate-200 rounded-lg px-2 py-1.5 max-w-[240px]"></select></label>
+          <label class="flex flex-col gap-1 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Localidade
+            <select id="filtro-inc-localidade" onchange="filtrarIncidentes('localidade', this.value)" class="text-xs font-semibold normal-case text-slate-800 bg-white border border-slate-200 rounded-lg px-2 py-1.5 max-w-[240px]"></select></label>
+          <label class="flex flex-col gap-1 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Serviço afetado
+            <select id="filtro-inc-servico" onchange="filtrarIncidentes('servico', this.value)" class="text-xs font-semibold normal-case text-slate-800 bg-white border border-slate-200 rounded-lg px-2 py-1.5 max-w-[320px]"></select></label>
+          <button id="filtro-inc-limpar" onclick="limparFiltrosInc()" class="text-xs font-semibold text-slate-500 hover:text-slate-800 px-2 py-1.5" style="display:none">Limpar filtros</button>
+          <p id="filtro-inc-aviso" class="text-[11px] text-slate-400 basis-full" style="display:none"></p>
+        </div>
         <div id="visao-inc-criticos">
           <?!= include('Page_IncidentesCriticos'); ?>
           <div data-historico="incidentes" style="display:none"></div>

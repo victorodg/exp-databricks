@@ -79,6 +79,19 @@ textos longos como texto, vazio continua vazio.
 
 ## Mudanças feitas a partir desta pasta
 
+### Filtros na página Priorizações (22/12/2026)
+
+- Aplicação = col. R (Serviço), Localidade = col. C (Abrangência), Serviço afetado = col. S (Oferta de Serviço) da aba `Registro`.
+- O filtro é aplicado no navegador sobre as linhas do mês, e vale para os cards, os gráficos e a janela de detalhe da página. O Total de Interações não muda.
+- Meses fechados não têm a Oferta de Serviço no pacote; neles o filtro Serviço afetado fica sem opções.
+
+### Aviso de D-1 e filtros da página Incidentes (22/12/2026)
+
+- O cabeçalho de todas as páginas mostra "Dados atualizados em D-1".
+- Incidentes Críticos e SEV 3 têm três filtros: **Aplicação** (coluna Título da aba `IC + SEV 3`), **Localidade** (Abrangência) e **Serviço afetado** (Serviço Afetado). Uma Abrangência com vários países ("Argentina, Brasil") entra no filtro de cada um.
+- Os filtros valem só para a página Incidentes. Com filtro ativo, as medianas de acionamento mostram "--". A seção Histórico não é filtrada.
+- Meses fechados não têm esses campos no pacote; neles os incidentes ficam fora quando há filtro.
+
 ### Detalhamento dos incidentes e Análise de ICs no Firefox (16/12/2026, versão 66)
 
 - **Detalhamento "Onde e o que foi afetado"** (Críticos e SEV 3): `obterDetalhamentoIncidentes` passou a estar
@@ -1026,6 +1039,9 @@ usa o ano/mês do início; se não couber em 7 dias, o incidente fica fora da m�
 Publicado na versão 60 e conferido no `/exec` com o botão Atualizar (MTTR Geral 3h22).
 
 ### C-SAT lido pela atualização automática (11/12/2026)
+
+Desde 22/12/2026 a pasta das exportações fica no Drive compartilhado, em `Melhoria Contínua NCC\Controle Operacional\Daily NCC -
+Exportações C-SAT` (ID `1phAJzFihC0NGFqOlmvSghVo84LyhJo_N`, propriedade `CSAT_PASTA_EXPORTACOES`). Até então:
 
 A pasta das exportações fica no Meu Drive de quem exporta e a conta do gatilho não a abre. `sincronizarCsat()`
 (`Csat.gs`, chamada pelo gatilho de hora em hora de `sincronizarServiceNow`) copia as enquetes, sem o nome de quem

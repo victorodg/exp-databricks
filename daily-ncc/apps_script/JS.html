@@ -438,6 +438,8 @@
     if (crit) crit.style.display = v === "criticos" ? "" : "none";
     if (sev3) sev3.style.display = v === "sev3" ? "" : "none";
     if (analise) analise.style.display = v === "analise" ? "" : "none";
+    var filtros = document.getElementById("filtros-inc"); // a Análise de ICs tem os filtros dela
+    if (filtros) filtros.style.display = v === "analise" ? "none" : "";
     // O app de Análise de ICs só carrega na primeira vez que a visão é aberta. O HTML vem pelo servidor do Daily
     // (obterHtmlAnaliseIcs) e entra como srcdoc: o iframe direto no /exec é bloqueado no Firefox (16/12/2026).
     var fr = document.getElementById("frame-ics-analise");
@@ -1045,8 +1047,8 @@
     redesenharGraficosPorDia();
   }
   function redesenharGraficosPorDia() {
-    if (typeof dadosGeraisCache !== "undefined" && dadosGeraisCache) desenharGraficoDiario("inc-grafico-diario", dadosGeraisCache.diario);
-    if (typeof dadosSev3Cache !== "undefined" && dadosSev3Cache) desenharGraficoDiarioSev3(dadosSev3Cache.diario);
+    if (typeof dadosGeraisCache !== "undefined" && dadosGeraisCache) desenharGraficoDiario("inc-grafico-diario", diarioFiltradoCriticos(dadosGeraisCache));
+    if (typeof dadosSev3Cache !== "undefined" && dadosSev3Cache) desenharGraficoDiarioSev3(diarioFiltradoSev3(dadosSev3Cache));
     if (typeof dadosEcabCache !== "undefined" && dadosEcabCache) desenharEcabDiario(dadosEcabCache);
     if (typeof dadosBaseReqCache !== "undefined" && dadosBaseReqCache) desenharGraficosBaseRequisicoes(dadosBaseReqCache);
     if (typeof dados8020Cache !== "undefined" && dados8020Cache) desenhar8020();
@@ -1377,6 +1379,114 @@
     }
   }
 
+  // ===== FILTROS DA PÁGINA INCIDENTES (Aplicação, Localidade, Serviço afetado) — 22/12/2026 =====
+  // Só mexem nos quadros desta página (Críticos e SEV 3): Resultados Gerais continua com o total do período.
+  // Com filtro, os números saem da lista de incidentes que já veio do servidor; sem filtro, dos dados originais.
+  var filtrosInc = { aplicacao: "", localidade: "", servico: "" };
+  function filtroIncAtivo() { return !!(filtrosInc.aplicacao || filtrosInc.localidade || filtrosInc.servico); }
+  // A Abrangência pode listar vários lugares ("Argentina, Brasil, Chile"): o incidente entra no filtro de cada um
+  function valoresInc(i, campo) {
+    var v = i[campo] || "";
+    return (campo === "localidade" ? v.split(",") : [v]).map(function (x) { return x.trim(); }).filter(Boolean);
+  }
+  function passaFiltroInc(i) { return Object.keys(filtrosInc).every(function (c) { return !filtrosInc[c] || valoresInc(i, c).indexOf(filtrosInc[c]) !== -1; }); }
+  function preencherFiltrosInc() {
+    var todos = listaBrutaGlobal.concat(listaBrutaSev3Global);
+    Object.keys(filtrosInc).forEach(function (campo) {
+      var sel = document.getElementById("filtro-inc-" + campo); if (!sel) return;
+      var vistos = {};
+      todos.forEach(function (i) { valoresInc(i, campo).forEach(function (v) { vistos[v] = 1; }); });
+      if (filtrosInc[campo]) vistos[filtrosInc[campo]] = 1; // troca de mês: a escolha continua visível
+      var valores = Object.keys(vistos).sort(function (a, b) { return a.localeCompare(b, "pt-BR"); });
+      sel.innerHTML = "";
+      sel.add(new Option("Todos", ""));
+      valores.forEach(function (v) { sel.add(new Option(v, v)); });
+      sel.value = filtrosInc[campo];
+      sel.disabled = !valores.length;
+    });
+    var aviso = document.getElementById("filtro-inc-aviso");
+    if (aviso) {
+      var sem = todos.filter(function (i) { return !i.aplicacao && !i.localidade && !i.servico; }).length;
+      aviso.style.display = sem || filtroIncAtivo() ? "" : "none";
+      aviso.textContent = (filtroIncAtivo() ? "Filtro ativo: as medianas de acionamento ficam “--” porque não têm essa abertura. " : "") +
+        (sem ? sem + " incidente(s) do período sem essa informação (mês gravado antes dos filtros): ficam fora quando há filtro." : "");
+    }
+    var limpar = document.getElementById("filtro-inc-limpar");
+    if (limpar) limpar.style.display = filtroIncAtivo() ? "" : "none";
+  }
+  function filtrarIncidentes(campo, valor) { filtrosInc[campo] = valor; redesenharIncidentes(); }
+  function limparFiltrosInc() { filtrosInc = { aplicacao: "", localidade: "", servico: "" }; redesenharIncidentes(); }
+  function redesenharIncidentes() {
+    if (dadosGeraisCache) processarRetornoServidor(dadosGeraisCache);
+    if (dadosSev3Cache) processarRetornoSev3(dadosSev3Cache);
+    if (!filtroIncAtivo()) // volta das medianas, que o filtro trocou por "--"
+      if (ultimoExibido.obterDadosAnaliseTempo) processarRetornoAnaliseTempo(ultimoExibido.obterDadosAnaliseTempo);
+  }
+  function diarioFiltradoCriticos(d) {
+    if (!filtroIncAtivo()) return d.diario;
+    var lista = listaBrutaGlobal.filter(passaFiltroInc);
+    return [d.diario[0]].concat(d.diario.slice(1).map(function (l) {
+      var doDia = lista.filter(function (i) { return String(i.data).slice(0, 5) === l[0]; });
+      return [l[0], doDia.filter(function (i) { return i.severidade === "SEV 0"; }).length, doDia.filter(function (i) { return i.severidade === "SEV 1"; }).length];
+    }));
+  }
+  function contarPor(lista, rotulo) {
+    var n = {};
+    lista.forEach(function (i) { var r = rotulo(i); n[r] = (n[r] || 0) + 1; });
+    return [["Origem", "Quantidade"]].concat(Object.keys(n).sort(function (a, b) { return n[b] - n[a]; }).map(function (r) { return [r, n[r]]; }));
+  }
+  function origemFiltradaCriticos(d) { return filtroIncAtivo() ? contarPor(listaBrutaGlobal.filter(passaFiltroInc), function (i) { return i.origem; }) : d.origem; }
+  function diarioFiltradoSev3(d) {
+    if (!filtroIncAtivo()) return d.diario;
+    var lista = listaBrutaSev3Global.filter(passaFiltroInc);
+    return [d.diario[0]].concat(d.diario.slice(1).map(function (l) {
+      return [l[0], lista.filter(function (i) { return String(i.data).slice(0, 5) === l[0]; }).length];
+    }));
+  }
+  function origemFiltradaSev3(d) {
+    if (!filtroIncAtivo()) return d.origem;
+    return contarPor(listaBrutaSev3Global.filter(passaFiltroInc), function (i) { // mesma regra do servidor: Sim / Não / Indefinido
+      var t = String(i.origem || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase();
+      if (t === "SIM" || t === "SI" || t === "S" || t === "TECNOLOGIA") return "Sim";
+      return t.indexOf("NAO") === 0 || t.indexOf("NO") === 0 || t === "N" || t.indexOf("NEGOCIO") === 0 ? "Não" : "Indefinido";
+    });
+  }
+  function slaDaLista(lista) {
+    var com = lista.filter(function (i) { return i.sla && i.sla !== "-"; });
+    return { total: com.length, dentro: com.filter(function (i) { return String(i.sla).indexOf("Dentro") === 0; }).length };
+  }
+  function pintarSla(id, s, meta) {
+    var el = document.getElementById(id + "-pct"); if (!el) return;
+    var p = s.total ? s.dentro / s.total * 100 : null;
+    el.innerText = p === null ? "--" : formatarPercentual(p);
+    el.style.color = p === null ? "" : meta ? (p >= meta ? "#10b981" : "#ef4444") : corPorMeta(p);
+    definirTexto([id + "-dentro"], s.dentro); definirTexto([id + "-fora"], s.total - s.dentro);
+  }
+  // Sobrescreve os cards da página depois que os processadores desenharam os valores sem filtro
+  function aplicarFiltroCardsInc() {
+    preencherFiltrosInc();
+    if (!filtroIncAtivo()) return;
+    var c = listaBrutaGlobal.filter(passaFiltroInc), s3 = listaBrutaSev3Global.filter(passaFiltroInc);
+    var sev = function (x) { return c.filter(function (i) { return i.severidade === x; }).length; };
+    definirTexto(["inc-total-sev0"], sev("SEV 0")); definirTexto(["inc-total-sev1"], sev("SEV 1")); definirTexto(["inc-total-criticos"], c.length);
+    definirTexto(["inc-retroativo"], c.filter(function (i) { return i.retroativoJ === "SIM"; }).length);
+    definirTexto(["inc-ofensor"], c.filter(function (i) { return i.ofensorChange; }).length);
+    pintarSla("inc-sla", slaDaLista(c), META_SLA_CRITICOS);
+    var mttr = function (id, f) {
+      var m = c.filter(function (i) { return i.mttrMinutos !== null && typeof i.mttrMinutos !== "undefined" && f(i); });
+      definirTexto([id], m.length ? formatarHoras(m.reduce(function (t, i) { return t + Number(i.mttrMinutos); }, 0) / m.length / 60) : "--");
+    };
+    mttr("mttr-geral", function () { return true; });
+    mttr("mttr-tecnologia", function (i) { return i.origem === "Tecnologia"; });
+    mttr("mttr-negocio", function (i) { return i.origem === "Negócio"; });
+    mttr("mttr-sev0", function (i) { return i.severidade === "SEV 0"; });
+    var lista3 = (dadosGeraisCache && dadosGeraisCache.slaSev3 && dadosGeraisCache.slaSev3.lista) || [];
+    pintarSla("sev3-sla", slaDaLista(lista3.filter(passaFiltroInc)), 0);
+    definirTexto(["sev3-total"], s3.length);
+    definirTexto(["sev3-retroativo"], s3.filter(function (i) { return i.retroativoJ === "SIM"; }).length);
+    definirTexto(["inc-mediana-sev0", "inc-mediana-sev1", "sev3-mediana"], "--");
+  }
+
   // ===== INCIDENTES CRÍTICOS =====
   var IDS_GRAFICOS_INC = ["inc-grafico-diario", "grafico_origem", "inc-grafico-origem"];
   function carregarDadosDiario() {
@@ -1435,10 +1545,11 @@
     }
     renderizarSparklineSemanal("spark-criticos", r.diario.slice(1).map(function (l) { return [l[0], (Number(l[1]) || 0) + (Number(l[2]) || 0)]; }), "#fb7185", "incidentes críticos");
     if (googleChartsPronto) renderizarTodosGraficos(r);
+    aplicarFiltroCardsInc();
   }
   function renderizarTodosGraficos(d) {
-    desenharGraficoDiario("inc-grafico-diario", d.diario);
-    desenharGraficoOrigem("inc-grafico-origem", d.origem);
+    desenharGraficoDiario("inc-grafico-diario", diarioFiltradoCriticos(d));
+    desenharGraficoOrigem("inc-grafico-origem", origemFiltradaCriticos(d));
     desenharOrigemConsolidada();
   }
   // Resultados Gerais: origem consolidada de SEV 0, 1 e 3 — soma as duas séries pelo nome da origem
@@ -1726,8 +1837,9 @@
     definirTexto(["kpi-sev3-origens", "sev3-origens"], Number(r.kpis.origensDistintas) || 0);
     renderizarSparklineSemanal("spark-sev3", (r.diario || []).slice(1), "#818cf8", "SEV 3");
     if (googleChartsPronto) renderizarGraficosSev3(r);
+    aplicarFiltroCardsInc();
   }
-  function renderizarGraficosSev3(d) { desenharGraficoDiarioSev3(d.diario); desenharGraficoOrigemSev3(d.origem); desenharOrigemConsolidada(); }
+  function renderizarGraficosSev3(d) { desenharGraficoDiarioSev3(diarioFiltradoSev3(d)); desenharGraficoOrigemSev3(origemFiltradaSev3(d)); desenharOrigemConsolidada(); }
   // Volume por Dia do SEV 3: mesmas colunas do SEV 0/1 por Dia. O backend só manda os dias COM SEV 3,
   // então os dias que faltam do mês (até hoje, ou até o fim do mês se ele já passou) entram zerados.
   function desenharGraficoDiarioSev3(d) {
@@ -2044,6 +2156,7 @@
     definirTexto(["at-mediana-sev0", "inc-mediana-sev0"], sev["SEV 0"] || "--");
     definirTexto(["at-mediana-sev1", "inc-mediana-sev1"], sev["SEV 1"] || "--");
     definirTexto(["at-mediana-sev3", "sev3-mediana"], sev["SEV 3"] || "--");
+    if (filtroIncAtivo()) definirTexto(["inc-mediana-sev0", "inc-mediana-sev1", "sev3-mediana"], "--");
     definirTexto(["rg-mediana-sev0"], sev["SEV 0"] || "--");
     definirTexto(["rg-mediana-sev1"], sev["SEV 1"] || "--");
     definirTexto(["rg-mediana-sev3"], sev["SEV 3"] || "--");
@@ -2914,8 +3027,10 @@
       mostrarErro(IDS_GRAFICOS_PRIOR, r && r.mensagem ? r.mensagem : "Falha ao ler a planilha de Priorizações.");
       return false;
     }
-    dadosPriorizacoesCache = r;
+    dadosPriorizacoesCache = r; // sempre o total do mês; o filtro só muda o que a página desenha
     atualizarTotalInteracoes();
+    preencherFiltrosPrior();
+    r = priorizacoesFiltradas(r);
     definirTexto(["prior-total"], formatarNumero(r.total));
     definirTexto(["prior-servicos"], formatarNumero((r.porServico || []).filter(function (x) { return x.nome !== "(não informado)"; }).length));
     definirTexto(["prior-grupos"], formatarNumero((r.porGrupo || []).filter(function (x) { return x.nome !== "(não informado)"; }).length));
@@ -2927,10 +3042,61 @@
     renderizarBarrasHorizontais("prior-grafico-servicos", (r.porServico || []).slice(0, 5), "#4f46e5", ["priorização", "priorizações"], false, "w-36");
     renderizarBarrasHorizontais("prior-grafico-grupos", (r.porGrupo || []).slice(0, 5), "#3730a3", ["priorização", "priorizações"], false, "w-36");
   }
+  // Filtros da página Priorizações. Cada linha do modal: [qtd, data, abrangência, país, grupo, serviço, oferta de serviço]
+  var filtrosPrior = { aplicacao: "", localidade: "", servico: "" };
+  var COL_FILTRO_PRIOR = { aplicacao: 5, localidade: 2, servico: 6 };
+  function filtroPriorAtivo() { return !!(filtrosPrior.aplicacao || filtrosPrior.localidade || filtrosPrior.servico); }
+  function valoresPrior(linha, campo) {
+    var v = String(linha[COL_FILTRO_PRIOR[campo]] || "");
+    return (campo === "localidade" ? v.split(",") : [v]).map(function (x) { return x.trim(); }).filter(Boolean);
+  }
+  function priorizacoesFiltradas(r) {
+    if (!filtroPriorAtivo()) return r;
+    var linhas = (r.linhas || []).filter(function (l) {
+      return Object.keys(filtrosPrior).every(function (c) { return !filtrosPrior[c] || valoresPrior(l, c).indexOf(filtrosPrior[c]) !== -1; });
+    });
+    var contagem = function (indice) {
+      var n = {};
+      linhas.forEach(function (l) { var k = String(l[indice] || "").trim() || "(não informado)"; n[k] = (n[k] || 0) + 1; });
+      return Object.keys(n).map(function (k) { return { nome: k, valor: n[k] }; })
+        .sort(function (a, b) { return b.valor - a.valor || a.nome.localeCompare(b.nome); });
+    };
+    var saida = {};
+    Object.keys(r).forEach(function (k) { saida[k] = r[k]; });
+    saida.linhas = linhas; saida.total = linhas.length; saida.totalLinhas = linhas.length;
+    saida.porPais = contagem(3); saida.porGrupo = contagem(4); saida.porServico = contagem(5);
+    return saida;
+  }
+  function preencherFiltrosPrior() {
+    var linhas = (dadosPriorizacoesCache && dadosPriorizacoesCache.linhas) || [];
+    Object.keys(filtrosPrior).forEach(function (campo) {
+      var sel = document.getElementById("filtro-prior-" + campo); if (!sel) return;
+      var vistos = {};
+      linhas.forEach(function (l) { valoresPrior(l, campo).forEach(function (v) { vistos[v] = 1; }); });
+      if (filtrosPrior[campo]) vistos[filtrosPrior[campo]] = 1; // troca de mês: a escolha continua visível
+      var valores = Object.keys(vistos).sort(function (a, b) { return a.localeCompare(b, "pt-BR"); });
+      sel.innerHTML = "";
+      sel.add(new Option("Todos", ""));
+      valores.forEach(function (v) { sel.add(new Option(v, v)); });
+      sel.value = filtrosPrior[campo];
+      sel.disabled = !valores.length;
+    });
+    var aviso = document.getElementById("filtro-prior-aviso");
+    if (aviso) {
+      var semOferta = linhas.filter(function (l) { return !String(l[6] || "").trim(); }).length;
+      aviso.style.display = semOferta ? "" : "none";
+      aviso.textContent = semOferta ? semOferta + " priorização(ões) do período sem Oferta de Serviço: ficam fora quando o filtro Serviço afetado é usado." : "";
+    }
+    var limpar = document.getElementById("filtro-prior-limpar");
+    if (limpar) limpar.style.display = filtroPriorAtivo() ? "" : "none";
+  }
+  function filtrarPriorizacoes(campo, valor) { filtrosPrior[campo] = valor; if (dadosPriorizacoesCache) processarRetornoPriorizacoes(dadosPriorizacoesCache); }
+  function limparFiltrosPrior() { filtrosPrior = { aplicacao: "", localidade: "", servico: "" }; if (dadosPriorizacoesCache) processarRetornoPriorizacoes(dadosPriorizacoesCache); }
   function abrirModalPriorizacoes(tipo) {
     var r = dadosPriorizacoesCache;
+    if (r && paginaAtual === "priorizacoes") r = priorizacoesFiltradas(r);
     if (!r) return exibirModal(tipo, "", [], [], "Os dados ainda estão carregando.");
-    var partes = ["Aba " + r.aba + " · A Quantidade · B Data · C Abrangência · H Grupo Resolvedor · R Serviço"];
+    var partes = ["Aba " + r.aba + " · A Quantidade · B Data · C Abrangência · H Grupo Resolvedor · R Serviço · S Oferta de Serviço"];
     if (r.totalLinhas > (r.linhas || []).length) partes.push("exibindo as primeiras " + r.linhas.length + " de " + r.totalLinhas);
     if (r.semData) partes.push(r.semData + " linha(s) sem data válida na col. B (fora da contagem)");
     exibirModal(tipo, partes.join(" · "), r.cabecalhos || [], linhasModalTexto(r.linhas || []));
@@ -3306,6 +3472,8 @@
     }
 
     var lista = tipo.indexOf("sev3_") === 0 ? listaBrutaSev3Global : listaBrutaGlobal;
+    var naPaginaInc = paginaAtual === "incidentes" || paginaAtual === "sev3"; // os modais seguem o filtro da página
+    if (naPaginaInc && filtroIncAtivo()) lista = lista.filter(passaFiltroInc);
     if (tipo === "incidentes_todos") lista = listaBrutaGlobal.concat(listaBrutaSev3Global); // SEV 0, 1 e 3
     if (tipo === "sev3_retroativo")  lista = lista.filter(function (i) { return i.retroativoJ === "SIM"; });
     // SLA SEV 3: lista calculada junto com os SEV 0/1 (Daily › IC + SEV 3), violados primeiro

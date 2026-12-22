@@ -5,10 +5,11 @@
 //   B = Data (filtro do mês)
 //   C = Abrangência (país)              → gráfico Priorização por País
 //   H = Grupo Resolvedor                → Top 5 Grupo Resolvedor
-//   R = Serviço                         → Top 5 Serviços
+//   R = Serviço                         → Top 5 Serviços e filtro Aplicação
+//   S = Oferta de Serviço               → filtro Serviço afetado (o filtro Localidade usa a col. C)
 // Linha 1 = cabeçalho. Só leitura.
 // ===================================================================================
-var PRIOR_COL_ = { quantidade: 0, data: 1, pais: 2, grupo: 7, servico: 17 }; // A, B, C, H, R (0-based)
+var PRIOR_COL_ = { quantidade: 0, data: 1, pais: 2, grupo: 7, servico: 17, oferta: 18 }; // A, B, C, H, R, S (0-based)
 
 // País a partir da Abrangência (col. C). A coluna mistura país com local (ex.: "CD Cajamar", "Brasil - Fábrica"):
 // tudo que é local do Brasil (CD, fábrica, cidade/estado brasileiro) vira "Brasil".
@@ -52,7 +53,7 @@ function obterDadosPriorizacoes() {
     var aba = obterAbaFlexivel(planilha, nomeAba);
     if (!aba) throw new Error("A aba '" + nomeAba + "' não foi encontrada na planilha de Priorizações.");
 
-    var ultimaLinha = aba.getLastRow(), colunas = Math.max(PRIOR_COL_.servico + 1, aba.getLastColumn());
+    var ultimaLinha = aba.getLastRow(), colunas = Math.max(PRIOR_COL_.oferta + 1, aba.getLastColumn());
     var vazio = { sucesso: true, total: 0, porPais: [], porServico: [], porGrupo: [], periodoTexto: "", cabecalhos: [], linhas: [], aba: aba.getName(), semData: 0 };
     if (ultimaLinha < 2) return vazio;
 
@@ -81,7 +82,7 @@ function obterDadosPriorizacoes() {
       if (!dMin || d < dMin) dMin = d;
       if (!dMax || d > dMax) dMax = d;
       var e = exibidos[i];
-      linhas.push([e[PRIOR_COL_.quantidade], e[PRIOR_COL_.data], e[PRIOR_COL_.pais], pais, e[PRIOR_COL_.grupo], e[PRIOR_COL_.servico]]);
+      linhas.push([e[PRIOR_COL_.quantidade], e[PRIOR_COL_.data], e[PRIOR_COL_.pais], pais, e[PRIOR_COL_.grupo], e[PRIOR_COL_.servico], e[PRIOR_COL_.oferta]]);
     }
 
     var lista = function (mapa) {
@@ -94,7 +95,7 @@ function obterDadosPriorizacoes() {
       porPais: lista(porPais), porServico: lista(porServico), porGrupo: lista(porGrupo),
       periodoTexto: dMin ? fmt(dMin) + " a " + fmt(dMax) : "",
       cabecalhos: [cab[PRIOR_COL_.quantidade] || "Quantidade", cab[PRIOR_COL_.data] || "Data", cab[PRIOR_COL_.pais] || "Abrangência", "País",
-                   cab[PRIOR_COL_.grupo] || "Grupo Resolvedor", cab[PRIOR_COL_.servico] || "Serviço"],
+                   cab[PRIOR_COL_.grupo] || "Grupo Resolvedor", cab[PRIOR_COL_.servico] || "Serviço", cab[PRIOR_COL_.oferta] || "Oferta de Serviço"],
       linhas: linhas.slice(0, LIMITE_LINHAS_MODAL), totalLinhas: linhas.length,
       aba: aba.getName(), semData: semData, deParaPais: deParaPais
     };
