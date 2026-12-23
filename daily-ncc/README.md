@@ -83,6 +83,7 @@ textos longos como texto, vazio continua vazio.
 
 - Aplicação = col. R (Serviço), Localidade = col. C (Abrangência), Serviço afetado = col. S (Oferta de Serviço) da aba `Registro`.
 - O filtro é aplicado no navegador sobre as linhas do mês, e vale para os cards, os gráficos e a janela de detalhe da página. O Total de Interações não muda.
+- **Nomes de aplicação unificados (23/12/2026):** o filtro Aplicação junta português e espanhol, maiúsculas e acentos (lista `APLICACOES_EQUIVALENTES` no `JS.html`): Captação de Pedidos VD, Integração de Pedidos VD (inclui "Integração de Pedidos"), Faturamento, Serviços, Abastecimento, Recebimento, Separação e Expedição. A planilha não é alterada; escrita nova que não esteja na lista aparece separada.
 - Na Localidade, a opção "Brasil" inclui as linhas de CDs, fábricas e hubs, que também continuam como opções próprias.
 - Meses fechados não têm a Oferta de Serviço no pacote; neles o filtro Serviço afetado fica sem opções.
 

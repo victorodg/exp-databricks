@@ -1382,12 +1382,32 @@
   // ===== FILTROS DA PÁGINA INCIDENTES (Aplicação, Localidade, Serviço afetado) — 22/12/2026 =====
   // Só mexem nos quadros desta página (Críticos e SEV 3): Resultados Gerais continua com o total do período.
   // Com filtro, os números saem da lista de incidentes que já veio do servidor; sem filtro, dos dados originais.
+  // Aplicação escrita de jeitos diferentes na planilha (português, espanhol, maiúsculas, acentos) vira um nome só no filtro — 23/12/2026
+  var APLICACOES_EQUIVALENTES = [
+    ["Captação de Pedidos VD", "Captación de Pedidos VD"],
+    ["Integração de Pedidos VD", "Integración de Pedidos VD", "Integração de Pedidos", "Integración de Pedidos"],
+    ["Faturamento", "Facturación"],
+    ["Serviços", "Servicios"],
+    ["Abastecimento", "Abastecimiento"],
+    ["Recebimento", "Recepción"],
+    ["Separação", "Separación"],
+    ["Expedição", "Expedición"]
+  ];
+  function chaveAplicacao(v) { return String(v).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toUpperCase(); }
+  var nomesAplicacao = {};
+  APLICACOES_EQUIVALENTES.forEach(function (g) { g.forEach(function (v) { nomesAplicacao[chaveAplicacao(v)] = g[0]; }); });
+  function nomeAplicacao(v) { // fora da lista: diferenças só de maiúscula/acento ficam com a primeira escrita vista
+    var k = chaveAplicacao(v);
+    if (!nomesAplicacao[k]) nomesAplicacao[k] = v;
+    return nomesAplicacao[k];
+  }
   var filtrosInc = { aplicacao: "", localidade: "", servico: "" };
   function filtroIncAtivo() { return !!(filtrosInc.aplicacao || filtrosInc.localidade || filtrosInc.servico); }
   // A Abrangência pode listar vários lugares ("Argentina, Brasil, Chile"): o incidente entra no filtro de cada um
   function valoresInc(i, campo) {
     var v = i[campo] || "";
-    return (campo === "localidade" ? v.split(",") : [v]).map(function (x) { return x.trim(); }).filter(Boolean);
+    var valores = (campo === "localidade" ? v.split(",") : [v]).map(function (x) { return x.trim(); }).filter(Boolean);
+    return campo === "aplicacao" ? valores.map(nomeAplicacao) : valores;
   }
   function passaFiltroInc(i) { return Object.keys(filtrosInc).every(function (c) { return !filtrosInc[c] || valoresInc(i, c).indexOf(filtrosInc[c]) !== -1; }); }
   function preencherFiltrosInc() {
@@ -3054,7 +3074,7 @@
       if (pais && pais !== "Mais de um país" && pais !== "(não informado)") valores.push(pais);
       if (/bra[sz]il/i.test(v)) valores.push("Brasil");
     }
-    return valores;
+    return campo === "aplicacao" ? valores.map(nomeAplicacao) : valores;
   }
   function priorizacoesFiltradas(r) {
     if (!filtroPriorAtivo()) return r;
